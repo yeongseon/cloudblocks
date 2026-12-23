@@ -141,7 +141,8 @@ export function RightDrawer({ children }: RightDrawerProps) {
 
   return (
     <>
-      {drawer.isOpen && (
+      {/* A lesson is followed while editing, so it must not cover the canvas. */}
+      {drawer.isOpen && activePanel !== 'learning' && (
         <div
           className="right-drawer-backdrop"
           onClick={handleBackdropClick}

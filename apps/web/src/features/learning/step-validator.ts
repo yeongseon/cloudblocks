@@ -2,6 +2,7 @@ import type { ArchitectureModel } from '@cloudblocks/schema';
 import type { StepValidationRule } from '../../shared/types/learning';
 import { resolveConnectionNodes } from '../../shared/types/index';
 import { validateArchitecture } from '../../entities/validation/engine';
+import { getEffectiveEndpointType } from '../../entities/connection/endpointResolver';
 
 export interface RuleResult {
   rule: StepValidationRule;
@@ -77,9 +78,12 @@ export function evaluateRules(
   };
 }
 
+/**
+ * Endpoint type as the connection rules see it. External actors are matched by
+ * resource type (`internet`), not by their storage category, otherwise an
+ * `internet -> delivery` rule could never pass.
+ */
 function getEndpointType(id: string, model: ArchitectureModel): string | null {
   const block = model.nodes.find((n) => n.kind === 'resource' && n.id === id);
-  if (block) return block.category;
-
-  return null;
+  return block ? getEffectiveEndpointType(block) : null;
 }

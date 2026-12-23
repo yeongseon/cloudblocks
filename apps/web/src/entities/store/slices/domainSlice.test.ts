@@ -283,6 +283,102 @@ describe('domainSlice – targeted branch coverage', () => {
     });
   });
 
+  describe('click-to-place keeps new nodes visible and clickable', () => {
+    const box = (node: ContainerBlock | ResourceBlock, origin = { x: 0, z: 0 }) => {
+      const size =
+        node.kind === 'container'
+          ? node.frame
+          : getBlockDimensions(node.category, node.provider, node.subtype);
+      const x = origin.x + node.position.x;
+      const z = origin.z + node.position.z;
+      return {
+        left: x - size.width / 2,
+        right: x + size.width / 2,
+        back: z - size.depth / 2,
+        front: z + size.depth / 2,
+      };
+    };
+    const overlaps = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) =>
+      a.left < b.right && b.left < a.right && a.back < b.front && b.back < a.front;
+
+    const addToNetwork = (kind: 'subnet' | 'queue') => {
+      const vnet = getArch().nodes.find((node) => node.resourceType === 'virtual_network')!;
+      if (kind === 'subnet') {
+        getState().addNode({
+          kind: 'container',
+          resourceType: 'subnet',
+          name: 'Subnet',
+          parentId: vnet.id,
+          layer: 'subnet',
+        });
+      } else {
+        getState().addNode({
+          kind: 'resource',
+          resourceType: 'message_queue',
+          name: 'Service Bus',
+          parentId: vnet.id,
+          provider: 'azure',
+          subtype: 'service-bus',
+        });
+      }
+    };
+
+    beforeEach(() => {
+      seedState({ externalActors: [], nodes: [], endpoints: [], connections: [] });
+      getState().addNode({
+        kind: 'container',
+        resourceType: 'virtual_network',
+        name: 'VNet',
+        parentId: null,
+        layer: 'region',
+      });
+    });
+
+    it.each([
+      ['a subnet on top of blocks already on the network', ['queue', 'queue', 'subnet', 'subnet']],
+      ['a block underneath subnets already on the network', ['subnet', 'subnet', 'queue', 'queue']],
+    ] as const)('does not put %s', (_label, order) => {
+      order.forEach(addToNetwork);
+
+      const nodes = getArch().nodes;
+      const vnet = nodes.find((node) => node.resourceType === 'virtual_network')!;
+      const subnets = nodes.filter((node) => node.resourceType === 'subnet');
+      const queues = nodes.filter((node) => node.resourceType === 'message_queue');
+      expect(subnets).toHaveLength(2);
+      expect(queues).toHaveLength(2);
+
+      for (const queue of queues) {
+        for (const subnet of subnets) {
+          expect(overlaps(box(queue, vnet.position), box(subnet))).toBe(false);
+        }
+      }
+
+      const outer = box(vnet);
+      for (const inner of [
+        ...queues.map((queue) => box(queue, vnet.position)),
+        ...subnets.map((subnet) => box(subnet)),
+      ]) {
+        expect(inner.left).toBeGreaterThanOrEqual(outer.left);
+        expect(inner.right).toBeLessThanOrEqual(outer.right);
+        expect(inner.back).toBeGreaterThanOrEqual(outer.back);
+        expect(inner.front).toBeLessThanOrEqual(outer.front);
+      }
+    });
+
+    it('puts external actors beside the network, not on top of it', () => {
+      getState().addExternalBlock('internet');
+      getState().addExternalBlock('browser');
+
+      const vnet = getArch().nodes.find((node) => node.resourceType === 'virtual_network')!;
+      const actors = getBlocks().filter((block) => block.roles?.includes('external'));
+      expect(actors).toHaveLength(2);
+      for (const actor of actors) {
+        expect(overlaps(box(actor), box(vnet))).toBe(false);
+      }
+      expect(overlaps(box(actors[0]), box(actors[1]))).toBe(false);
+    });
+  });
+
   describe('addExternalBlock – new forward-looking API', () => {
     it('creates an external block in nodes[] with default position', () => {
       seedState({ externalActors: [], nodes: [] });

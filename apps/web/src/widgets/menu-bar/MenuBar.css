@@ -392,6 +392,11 @@
   box-shadow: var(--shadow-btn-hover);
 }
 
+.core-btn[aria-pressed='true'] {
+  background: var(--accent-primary);
+  color: var(--text-inverse);
+}
+
 .core-btn:active {
   transform: translateY(0);
   box-shadow: none;

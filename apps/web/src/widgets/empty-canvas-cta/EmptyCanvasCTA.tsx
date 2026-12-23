@@ -11,6 +11,7 @@ import './EmptyCanvasCTA.css';
 export function EmptyCanvasCTA() {
   const nodes = useArchitectureStore((s) => s.workspace.architecture.nodes);
   const connections = useArchitectureStore((s) => s.workspace.architecture.connections);
+  const isLessonActive = useArchitectureStore((s) => s.activeScenario !== null);
   const openDrawer = useUIStore((s) => s.openDrawer);
 
   const isEmpty = nodes.length === 0 && connections.length === 0;
@@ -45,7 +46,8 @@ export function EmptyCanvasCTA() {
   // When canvas goes non-empty, component returns null and dismissed state
   // becomes irrelevant. On next empty transition, dismissed may still be true,
   // but that's acceptable UX (once dismissed, stay dismissed per session).
-  if (!isEmpty || dismissed) {
+  // An active lesson starts from an empty canvas on purpose, so stay out of its way.
+  if (!isEmpty || dismissed || isLessonActive) {
     return null;
   }
 

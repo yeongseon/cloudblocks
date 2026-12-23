@@ -24,6 +24,7 @@ import {
   Undo2,
   Redo2,
   Trash2,
+  Cable,
   CheckCircle,
   Zap,
   Package,
@@ -422,6 +423,8 @@ export function MenuBar() {
   const toggleFlowFocusMode = useUIStore((s) => s.toggleFlowFocusMode);
   const drawer = useUIStore((s) => s.drawer);
   const isLearningOpen = drawer.isOpen && drawer.activePanel === 'learning';
+  const isConnectMode = useUIStore((s) => s.toolMode === 'connect');
+  const setToolMode = useUIStore((s) => s.setToolMode);
   const activeScenario = useArchitectureStore((s) => s.activeScenario);
   const isSoundMuted = useUIStore((s) => s.isSoundMuted);
   const toggleSound = useUIStore((s) => s.toggleSound);
@@ -1124,6 +1127,20 @@ export function MenuBar() {
         >
           <Package size={14} />
           <span className="core-btn-label">Templates</span>
+        </button>
+        <button
+          type="button"
+          className="core-btn core-btn-connect"
+          onClick={() => setToolMode(isConnectMode ? 'select' : 'connect')}
+          aria-pressed={isConnectMode}
+          title={
+            isConnectMode
+              ? 'Stop connecting (Esc)'
+              : 'Connect blocks: click the source, then the target'
+          }
+        >
+          <Cable size={14} />
+          <span className="core-btn-label">Connect</span>
         </button>
         <button
           type="button"

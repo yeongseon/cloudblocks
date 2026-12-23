@@ -169,6 +169,7 @@ describe('LearningPanel widgets', () => {
       { type: 'container-exists', containerLayer: 'region' },
       { type: 'container-exists', containerLayer: 'subnet' },
       { type: 'block-exists', category: 'compute' },
+      { type: 'block-exists', category: 'data', onContainerLayer: 'subnet' },
       { type: 'connection-exists', sourceCategory: 'delivery', targetCategory: 'compute' },
       { type: 'entity-on-container', entityCategory: 'data', containerLayer: 'subnet' },
       { type: 'architecture-valid' },
@@ -200,14 +201,15 @@ describe('LearningPanel widgets', () => {
 
     render(<LearningPanel />);
 
-    expect(screen.getByText('Add a region container')).toBeInTheDocument();
-    expect(screen.getByText('Add a subnet container')).toBeInTheDocument();
+    expect(screen.getByText('Add a network')).toBeInTheDocument();
+    expect(screen.getByText('Add a subnet')).toBeInTheDocument();
     expect(screen.getByText('Add a compute node')).toBeInTheDocument();
+    expect(screen.getByText('Add a data node on a subnet')).toBeInTheDocument();
     expect(screen.getByText('Connect delivery to compute')).toBeInTheDocument();
-    expect(screen.getByText('Place data on subnet container')).toBeInTheDocument();
+    expect(screen.getByText('Place data on subnet')).toBeInTheDocument();
     expect(screen.getByText('Fix validation issues')).toBeInTheDocument();
     expect(screen.getByText('Add at least 2 data node(s)')).toBeInTheDocument();
-    expect(screen.getByText('Add at least 3 subnet container(s)')).toBeInTheDocument();
+    expect(screen.getByText('Add at least 3 subnet(s)')).toBeInTheDocument();
     expect(screen.getByText('Complete requirement')).toBeInTheDocument();
   });
 
@@ -249,7 +251,7 @@ describe('LearningPanel widgets', () => {
 
     render(<LearningPanel />);
 
-    const regionRuleItem = screen.getByText('Add a region container').closest('li');
+    const regionRuleItem = screen.getByText('Add a network').closest('li');
     const validRuleItem = screen.getByText('Fix validation issues').closest('li');
 
     if (!(regionRuleItem instanceof HTMLElement) || !(validRuleItem instanceof HTMLElement)) {

@@ -135,7 +135,7 @@ describe('#1963 canonical resource identity — palette production path', () => 
   });
 
   it('covers every non-foundation palette resource', () => {
-    expect(PALETTE_RESOURCES).toHaveLength(26);
+    expect(PALETTE_RESOURCES).toHaveLength(28);
   });
 
   it.each(PALETTE_RESOURCES)('stores canonical resourceType for "%s"', (type) => {

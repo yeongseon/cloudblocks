@@ -56,6 +56,34 @@ describe('EmptyCanvasCTA', () => {
     });
   });
 
+  it('stays out of the way when a lesson starts from an empty canvas', () => {
+    useArchitectureStore.setState({
+      activeScenario: {
+        id: 'lesson',
+        name: 'Lesson',
+        description: '',
+        difficulty: 'beginner',
+        category: 'general',
+        tags: [],
+        estimatedMinutes: 1,
+        steps: [],
+        initialArchitecture: {
+          name: 'Lesson',
+          version: '1',
+          nodes: [],
+          connections: [],
+          endpoints: [],
+          externalActors: [],
+        },
+      },
+    });
+
+    render(<EmptyCanvasCTA />);
+    expect(screen.queryByTestId('empty-canvas-cta')).not.toBeInTheDocument();
+
+    useArchitectureStore.setState({ activeScenario: null });
+  });
+
   it('renders CTA when canvas is empty', () => {
     render(<EmptyCanvasCTA />);
     expect(screen.getByTestId('empty-canvas-cta')).toBeInTheDocument();

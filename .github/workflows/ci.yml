@@ -271,6 +271,47 @@ jobs:
           flags: web
           fail_ci_if_error: false
 
+  # Completes every built-in lesson through the visible UI. Unit tests drive the
+  # stores directly, so they stay green when a control the lesson needs is gone.
+  web-e2e:
+    name: Web E2E
+    needs: changes
+    if: needs.changes.outputs.web != 'false' || needs.changes.outputs.ci != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web app
+        run: pnpm run build
+
+      - name: Install Chromium
+        run: pnpm --filter @cloudblocks/web exec playwright install --with-deps chromium
+
+      - name: Complete the built-in lessons
+        run: pnpm --filter @cloudblocks/web test:e2e
+
+      - name: Upload failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-results
+          path: apps/web/test-results/
+          retention-days: 7
+
   package-tests:
     name: Package Tests
     needs: changes
@@ -452,6 +493,7 @@ jobs:
         web-lint,
         web-build,
         web-test,
+        web-e2e,
         package-tests,
         engine-spike,
         terraform-validate,
@@ -466,6 +508,7 @@ jobs:
           WEB_LINT: ${{ needs.web-lint.result }}
           WEB_BUILD: ${{ needs.web-build.result }}
           WEB_TEST: ${{ needs.web-test.result }}
+          WEB_E2E: ${{ needs.web-e2e.result }}
           PKG_TESTS: ${{ needs.package-tests.result }}
           ENGINE_SPIKE: ${{ needs.engine-spike.result }}
           TERRAFORM_VALIDATE: ${{ needs.terraform-validate.result }}
@@ -475,7 +518,7 @@ jobs:
         run: |
           echo "=== CI Gate Check ==="
           FAILED=0
-          for pair in "web-lint:$WEB_LINT" "web-build:$WEB_BUILD" "web-test:$WEB_TEST" \
+          for pair in "web-lint:$WEB_LINT" "web-build:$WEB_BUILD" "web-test:$WEB_TEST" "web-e2e:$WEB_E2E" \
                       "package-tests:$PKG_TESTS" "engine-spike:$ENGINE_SPIKE" "terraform-validate:$TERRAFORM_VALIDATE" "api-lint:$API_LINT" "api-test:$API_TEST" \
                       "banned-terms:$BANNED_TERMS"; do
             job="${pair%%:*}"

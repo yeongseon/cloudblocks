@@ -73,6 +73,7 @@ export function advanceToNextStep(): void {
   }
 
   learningState.advanceStep();
+  useUIStore.getState().requestFitToContent();
   syncCurrentStepCompletion();
   startHintTimer();
 }
@@ -93,6 +94,7 @@ export function resetCurrentStep(): void {
   const snapshot = currentStep.checkpoint ?? activeScenario.initialArchitecture;
   if (snapshot) {
     useArchitectureStore.getState().replaceArchitecture(snapshot);
+    useUIStore.getState().requestFitToContent();
   }
 
   learningState.resetHints();

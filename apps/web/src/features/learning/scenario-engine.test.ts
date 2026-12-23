@@ -95,7 +95,7 @@ function architectureSnapshot(): ArchitectureSnapshot {
     version: architecture.version,
     nodes: architecture.nodes,
     connections: architecture.connections,
-    endpoints: [],
+    endpoints: architecture.endpoints,
     externalActors: architecture.externalActors,
   };
 }

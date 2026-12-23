@@ -49,6 +49,14 @@
   min-height: 0;
 }
 
+/* Dock the lesson beside the canvas instead of on top of it, so the learner can
+   reach every block while reading the step. Matches the learning drawer width. */
+@media (min-width: 769px) {
+  .builder-shell[data-lesson-open='true'] .builder-canvas > .builder-slot {
+    width: calc(100% - 360px);
+  }
+}
+
 .builder-shell[data-sidebar-open='false'] .builder-sidebar {
   pointer-events: none;
 }

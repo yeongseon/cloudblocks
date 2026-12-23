@@ -15,7 +15,7 @@ Use keyboard shortcuts to speed up your workflow in CloudBlocks.
 | `Ctrl+Shift+Z` / `Cmd+Shift+Z` | Redo                                                         |
 | `Ctrl+Y` / `Cmd+Y`             | Redo (alternative)                                           |
 | `Delete` / `Backspace`         | Remove selected element (block or connection)                |
-| `Escape`                       | Deselect current element / Cancel operation / Exit diff mode |
+| `Escape`                       | Deselect current element / Stop connecting / Cancel operation / Exit diff mode |
 
 ---
 

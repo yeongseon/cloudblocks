@@ -69,7 +69,7 @@ Templates are fully editable. After loading one, you can modify it just like any
 
 - **Add resources**: Drag new components from the **Sidebar Palette** on the left.
 - **Remove elements**: Select any block or connection and press **Delete**.
-- **Connect components**: Click an output port on a source block, then click an input port on a target block.
+- **Connect components**: Click **Connect** in the toolbar, then click the source block followed by the target block.
 - **Rearrange**: Drag blocks to change their position on the canvas.
 - **Rename**: Click a block to select it, then edit its name in the **Inspector Panel** on the right.
 

@@ -350,9 +350,12 @@ export function SceneCanvas() {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
 
-    // Cancel in-progress connection when releasing on empty canvas
+    // Cancel in-progress connection when releasing on empty canvas. Over a block
+    // the click that follows this pointerup picks the target, so leave it alone.
     if (interactionState === 'connecting') {
-      completeInteraction();
+      if (!(e.target instanceof Element && e.target.closest('.block-sprite'))) {
+        completeInteraction();
+      }
       return;
     }
 

@@ -1,189 +1,193 @@
-import type { ArchitectureSnapshot, Scenario } from '../../../shared/types/learning';
-import {
-  type ContainerCapableResourceType,
-  type ContainerLayer,
-  endpointId,
+import type {
+  Connection,
+  ContainerBlock,
+  ResourceBlock,
+  ResourceType as SchemaResourceType,
 } from '@cloudblocks/schema';
+import { endpointId, generateEndpointsForBlock, getDefaultCategory } from '@cloudblocks/schema';
+import type { ArchitectureSnapshot, Scenario } from '../../../shared/types/learning';
 import { registerScenario } from './registry';
 
-const CONTAINER_RESOURCE_TYPE: Record<ContainerLayer, ContainerCapableResourceType> = {
-  global: 'virtual_network',
-  edge: 'virtual_network',
-  region: 'virtual_network',
-  zone: 'virtual_network',
-  subnet: 'subnet',
-};
+// ─── Checkpoint builders ───────────────────────────────────
+//
+// A step's checkpoint is the state "Reset Step" restores: everything the earlier
+// steps asked for, and nothing from this one. Every step after the first needs
+// one, otherwise resetting drops the learner back to an empty canvas.
 
-const threeTierInitialArchitecture: ArchitectureSnapshot = {
-  name: 'Three-Tier Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [],
-  connections: [],
-  externalActors: [],
-};
+type LessonNode = ContainerBlock | ResourceBlock;
 
-const threeTierCheckpointNetworkOnly: ArchitectureSnapshot = {
-  name: 'Three-Tier Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scn3tier-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [],
-};
+const VNET_HEIGHT = 0.3;
+const SUBNET_HEIGHT = 0.2;
 
-const threeTierCheckpointWithSubnets: ArchitectureSnapshot = {
-  name: 'Three-Tier Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scn3tier-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scn3tier-subnet1',
-      name: 'Subnet 1',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scn3tier-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scn3tier-subnet2',
-      name: 'Subnet 2',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scn3tier-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [],
-};
+/** Subnet centers, left to right, inside the lesson network. */
+const SUBNET_X = [-11, 0, 11] as const;
 
-const threeTierCheckpointWithBlocks: ArchitectureSnapshot = {
-  name: 'Three-Tier Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scn3tier-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scn3tier-subnet1',
-      name: 'Subnet 1',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scn3tier-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scn3tier-subnet2',
-      name: 'Subnet 2',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scn3tier-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scn3tier-gateway',
-      name: 'Azure Application Gateway',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'application_gateway',
-      category: 'delivery',
-      subtype: 'application-gateway',
-      provider: 'azure',
-      parentId: 'container-scn3tier-subnet1',
-      position: { x: -1.2, y: 0.5, z: -1.8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scn3tier-compute',
-      name: 'Azure VM',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'virtual_machine',
-      category: 'compute',
-      subtype: 'vm',
-      provider: 'azure',
-      parentId: 'container-scn3tier-subnet1',
-      position: { x: 1.2, y: 0.5, z: 1.2 },
-      metadata: {},
-    },
-    {
-      id: 'block-scn3tier-database',
-      name: 'Azure Database for PostgreSQL',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'relational_database',
-      category: 'data',
-      subtype: 'azure-postgresql',
-      provider: 'azure',
-      parentId: 'container-scn3tier-subnet2',
-      position: { x: 0, y: 0.5, z: 0 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+function vnet(prefix: string): ContainerBlock {
+  return {
+    id: `container-${prefix}-vnet`,
+    name: 'VNet',
+    kind: 'container',
+    layer: 'region',
+    resourceType: 'virtual_network',
+    category: 'network',
+    provider: 'azure',
+    parentId: null,
+    position: { x: 0, y: 0, z: 0 },
+    frame: { width: 34, height: VNET_HEIGHT, depth: 18 },
+    metadata: {},
+  };
+}
+
+function subnet(prefix: string, slug: string, name: string, slot: 0 | 1 | 2): ContainerBlock {
+  return {
+    id: `container-${prefix}-${slug}`,
+    name,
+    kind: 'container',
+    layer: 'subnet',
+    resourceType: 'subnet',
+    category: 'network',
+    provider: 'azure',
+    parentId: `container-${prefix}-vnet`,
+    position: { x: SUBNET_X[slot], y: VNET_HEIGHT, z: -2 },
+    frame: { width: 10, height: SUBNET_HEIGHT, depth: 8 },
+    metadata: {},
+  };
+}
+
+function block(
+  id: string,
+  name: string,
+  resourceType: SchemaResourceType,
+  subtype: string,
+  parent: ContainerBlock,
+  x: number,
+  z: number,
+): ResourceBlock {
+  return {
+    id: `block-${id}`,
+    name,
+    kind: 'resource',
+    layer: 'resource',
+    resourceType,
+    category: getDefaultCategory(resourceType) ?? 'compute',
+    subtype,
+    provider: 'azure',
+    parentId: parent.id,
+    position: { x, y: parent.frame.height, z },
+    metadata: {},
+  };
+}
+
+function internet(prefix: string): ResourceBlock {
+  return {
+    id: `block-${prefix}-internet`,
+    name: 'Internet',
+    kind: 'resource',
+    layer: 'resource',
+    resourceType: 'internet',
+    category: 'delivery',
+    provider: 'azure',
+    parentId: null,
+    position: { x: -11, y: 0, z: -15 },
+    metadata: {},
+    roles: ['external'],
+  };
+}
+
+function snapshot(
+  name: string,
+  nodes: LessonNode[] = [],
+  links: Array<[source: ResourceBlock, target: ResourceBlock]> = [],
+): ArchitectureSnapshot {
+  // Number ports the way the editor does when a learner draws the same links.
+  const connections: Connection[] = links.map(([source, target], index) => {
+    const earlier = links.slice(0, index);
+    return {
+      id: `conn-${source.id}-${target.id}`,
+      from: endpointId(source.id, 'output', 'data'),
+      to: endpointId(target.id, 'input', 'data'),
+      metadata: {
+        type: 'dataflow',
+        sourceId: source.id,
+        targetId: target.id,
+        sourcePort: earlier.filter(([from]) => from.id === source.id).length,
+        targetPort: earlier.filter(([, to]) => to.id === target.id).length,
+      },
+    };
+  });
+
+  return {
+    name,
+    version: '1',
+    nodes,
+    connections,
+    endpoints: nodes.flatMap((node) => generateEndpointsForBlock(node.id)),
+    externalActors: [],
+  };
+}
+
+const CONNECT_HINT =
+  'Click Connect in the toolbar, then click the source block followed by the target block. Press Esc when you are done.';
+
+const INTERNET_HINT =
+  'Internet is in the External group at the top of the palette. It sits outside your VNet.';
+
+const GATEWAY_SUBNET_HINT =
+  'Azure requires an Application Gateway to have a subnet to itself, so keep every other resource off its Subnet.';
+
+const FUNCTIONS_SUBNET_HINT =
+  'Drawing Functions on a Subnet shows which part of the network they work with. In Azure, Functions run outside the VNet and reach it through VNet integration, a setting you turn on separately.';
+
+const PLACEMENT_HINT =
+  'Click an item in the palette to place it on the first Subnet that can take it, or drag it onto the Subnet you want.';
+
+// ─── Three-Tier Web Application ────────────────────────────
+
+const threeTierName = 'Three-Tier Learning Scenario';
+const threeTier = (() => {
+  const p = 'scn3tier';
+  const net = vnet(p);
+  const ingress = subnet(p, 'ingress', 'Ingress Subnet', 0);
+  const app = subnet(p, 'app', 'App Subnet', 1);
+  const data = subnet(p, 'data', 'Data Subnet', 2);
+  const subnets = [ingress, app, data];
+  const gateway = block(
+    `${p}-gateway`,
+    'Application Gateway',
+    'application_gateway',
+    'application-gateway',
+    ingress,
+    0,
+    0,
+  );
+  const compute = block(`${p}-compute`, 'Virtual Machine', 'virtual_machine', 'vm', app, 0, 0);
+  const database = block(
+    `${p}-database`,
+    'SQL Database',
+    'sql_database',
+    'sql-database',
+    data,
+    0,
+    0,
+  );
+  const web = internet(p);
+  const resources = [net, ...subnets, gateway, compute, database];
+
+  return {
+    networkOnly: snapshot(threeTierName, [net]),
+    withSubnets: snapshot(threeTierName, [net, ...subnets]),
+    withBlocks: snapshot(threeTierName, resources),
+    connected: snapshot(
+      threeTierName,
+      [...resources, web],
+      [
+        [web, gateway],
+        [gateway, compute],
+        [compute, database],
+      ],
+    ),
+  };
+})();
 
 const threeTierScenario: Scenario = {
   id: 'scenario-three-tier',
@@ -194,17 +198,18 @@ const threeTierScenario: Scenario = {
   category: 'web-application',
   tags: ['three-tier', 'beginner', 'gateway', 'compute', 'database'],
   estimatedMinutes: 10,
-  initialArchitecture: threeTierInitialArchitecture,
+  paletteResources: ['network', 'subnet', 'app-gateway', 'vm', 'sql'],
+  initialArchitecture: snapshot(threeTierName),
   steps: [
     {
       id: 'step-three-tier-create-network',
       order: 1,
       title: 'Create Your Network',
       instruction:
-        'Create a Network container — your private cloud network that keeps resources isolated and secure.',
+        'Click VNet in the palette to create your network — the private cloud space that keeps your resources isolated and secure.',
       hints: [
-        'A Network container represents a Virtual Network (VNet), the foundation of any cloud architecture. Think of it as a private, walled-off section of the cloud just for you.',
-        'Click the Network container button in the Command Card to add one to the canvas.',
+        'A Virtual Network (VNet) is the foundation of any cloud architecture. Think of it as a private, walled-off section of the cloud just for you.',
+        'Look in the Network group of the palette on the left and click VNet once.',
       ],
       validationRules: [{ type: 'container-exists', containerLayer: 'region' }],
     },
@@ -213,150 +218,113 @@ const threeTierScenario: Scenario = {
       order: 2,
       title: 'Add Subnets',
       instruction:
-        'Add two Subnets inside your Network. Subnets are smaller sections within your network that group related resources together.',
+        'Add three Subnets inside your network: one for the gateway, one for your app and one for your data. Subnets are smaller sections that group related resources together.',
       hints: [
-        'Subnets help you organize resources — for example, one Subnet for your web server and another for your database.',
         'Placing resources on separate Subnets improves security by keeping them isolated from each other.',
-        'Add two Subnets from the Command Card.',
+        'Click Subnet in the Network group of the palette three times.',
       ],
-      validationRules: [{ type: 'min-container-count', containerLayer: 'subnet', count: 2 }],
-      checkpoint: threeTierCheckpointNetworkOnly,
+      validationRules: [{ type: 'min-container-count', containerLayer: 'subnet', count: 3 }],
+      checkpoint: threeTier.networkOnly,
     },
     {
       id: 'step-three-tier-place-resources',
       order: 3,
       title: 'Place Your Resources',
       instruction:
-        '1. Place an Application Gateway on a Subnet — the entry point that receives internet traffic and routes it to your app.\n2. Place a Virtual Machine on a Subnet — a cloud computer that runs your application code.\n3. Place a Database for PostgreSQL on the other Subnet — a managed database that stores your application data.',
+        '1. Place an Application Gateway on the first Subnet — the entry point that receives internet traffic and routes it to your app.\n2. Place a Virtual Machine on the second Subnet — a cloud computer that runs your application code.\n3. Place a SQL Database on the third Subnet — a managed database that stores your application data.',
       hints: [
-        'The Application Gateway goes on one Subnet — it receives requests from the internet and forwards them to your app.',
-        'Place the Database on a separate Subnet to keep it isolated from direct internet access.',
-        'The Virtual Machine can go on either Subnet.',
+        PLACEMENT_HINT,
+        GATEWAY_SUBNET_HINT,
+        'Keeping the database on its own Subnet isolates it from direct internet access.',
       ],
       validationRules: [
-        {
-          type: 'block-exists',
-          category: 'delivery',
-          onContainerLayer: 'subnet',
-        },
-        { type: 'block-exists', category: 'compute' },
-        {
-          type: 'block-exists',
-          category: 'data',
-          onContainerLayer: 'subnet',
-        },
+        { type: 'block-exists', category: 'delivery', onContainerLayer: 'subnet' },
+        { type: 'block-exists', category: 'compute', onContainerLayer: 'subnet' },
+        { type: 'block-exists', category: 'data', onContainerLayer: 'subnet' },
       ],
-      checkpoint: threeTierCheckpointWithSubnets,
+      checkpoint: threeTier.withSubnets,
     },
     {
       id: 'step-three-tier-connect-flow',
       order: 4,
       title: 'Connect the Data Flow',
       instruction:
-        '1. Draw a connection from Internet to Application Gateway.\n2. Draw a connection from Application Gateway to Virtual Machine.\n3. Draw a connection from Virtual Machine to Database for PostgreSQL.',
+        '1. Add Internet from the External group of the palette.\n2. Connect Internet to Application Gateway.\n3. Connect Application Gateway to Virtual Machine.\n4. Connect Virtual Machine to SQL Database.',
       hints: [
-        'Switch to Connect mode by clicking the Connect button in the toolbar.',
-        'Click the source block first, then click the target block to create a connection.',
-        'The arrows show the direction data travels: users send requests to the Gateway, which forwards them to the Virtual Machine, which queries the Database.',
+        CONNECT_HINT,
+        INTERNET_HINT,
+        'The arrows show the direction data travels: users send requests to the gateway, which forwards them to the Virtual Machine, which queries the database.',
       ],
       validationRules: [
         { type: 'connection-exists', sourceCategory: 'internet', targetCategory: 'delivery' },
         { type: 'connection-exists', sourceCategory: 'delivery', targetCategory: 'compute' },
         { type: 'connection-exists', sourceCategory: 'compute', targetCategory: 'data' },
       ],
-      checkpoint: threeTierCheckpointWithBlocks,
+      checkpoint: threeTier.withBlocks,
     },
     {
       id: 'step-three-tier-validate',
       order: 5,
       title: 'Validate Your Architecture',
       instruction:
-        'Check that your architecture passes all validation rules. Open the Validation panel to review any issues.',
+        'Check that your architecture passes all validation rules. Click Validate in the toolbar to review any issues, then click Learn to come back here.',
       hints: [
         'A three-tier architecture separates presentation, logic, and data — validation confirms each tier is correctly isolated and connected.',
-        'Open the Validation panel to check that all blocks are inside the correct containers and all connections follow the allowed flow rules.',
+        GATEWAY_SUBNET_HINT,
         '🎉 Congratulations! You built a classic three-tier web architecture. Next, try the Serverless HTTP (Hypertext Transfer Protocol) API (Application Programming Interface) scenario to learn a serverless pattern!',
       ],
       validationRules: [{ type: 'architecture-valid' }],
+      checkpoint: threeTier.connected,
     },
   ],
 };
 
-const serverlessApiInitialArchitecture: ArchitectureSnapshot = {
-  name: 'Serverless API Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scnsls-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+// ─── Serverless HTTP API ───────────────────────────────────
 
-const serverlessApiCheckpointWithSubnets: ArchitectureSnapshot = {
-  name: 'Serverless API Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scnsls-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnsls-subnet1',
-      name: 'Subnet 1',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnsls-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnsls-subnet2',
-      name: 'Subnet 2',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnsls-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+const serverlessName = 'Serverless API Learning Scenario';
+const serverless = (() => {
+  const p = 'scnsrv';
+  const net = vnet(p);
+  const api = subnet(p, 'api', 'API Subnet', 0);
+  const functions = subnet(p, 'functions', 'Functions Subnet', 1);
+  const data = subnet(p, 'data', 'Data Subnet', 2);
+  const subnets = [api, functions, data];
+  const gateway = block(
+    `${p}-gateway`,
+    'API Management',
+    'api_management',
+    'api-management',
+    api,
+    0,
+    0,
+  );
+  const handler = block(
+    `${p}-function`,
+    'Functions',
+    'function_compute',
+    'functions',
+    functions,
+    0,
+    0,
+  );
+  const database = block(`${p}-database`, 'Cosmos DB', 'cosmos_db', 'cosmos-db', data, 0, 0);
+  const web = internet(p);
+  const resources = [net, ...subnets, gateway, handler, database];
+
+  return {
+    withSubnets: snapshot(serverlessName, [net, ...subnets]),
+    withBlocks: snapshot(serverlessName, resources),
+    connected: snapshot(
+      serverlessName,
+      [...resources, web],
+      [
+        [web, gateway],
+        [gateway, handler],
+        [handler, database],
+      ],
+    ),
+  };
+})();
 
 const serverlessApiScenario: Scenario = {
   id: 'scenario-serverless-api',
@@ -367,313 +335,151 @@ const serverlessApiScenario: Scenario = {
   category: 'serverless',
   tags: ['serverless', 'function', 'api', 'intermediate'],
   estimatedMinutes: 8,
-  initialArchitecture: serverlessApiInitialArchitecture,
+  paletteResources: ['network', 'subnet', 'api-management', 'function', 'cosmos-db'],
+  initialArchitecture: snapshot(serverlessName),
   steps: [
     {
       id: 'step-serverless-api-network-zones',
       order: 1,
       title: 'Set Up Network Zones',
       instruction:
-        '1. Create a Network container — your private cloud network that keeps your resources isolated.\n2. Add a Subnet inside the Network for the API gateway.\n3. Add a second Subnet inside the Network for data services. Subnets group related resources together.',
+        '1. Click VNet in the palette to create your private cloud network.\n2. Add three Subnets inside it: one for the API gateway, one for your functions and one for data services.',
       hints: [
         'Even in serverless architectures, you still need network boundaries to organize and secure your resources.',
-        'Use separate Subnets to keep gateway traffic separate from data services.',
+        'Click Subnet in the Network group of the palette three times.',
       ],
-      validationRules: [{ type: 'min-container-count', containerLayer: 'subnet', count: 2 }],
+      validationRules: [{ type: 'min-container-count', containerLayer: 'subnet', count: 3 }],
     },
     {
       id: 'step-serverless-api-deploy-components',
       order: 2,
       title: 'Deploy Serverless Components',
       instruction:
-        '1. Place an Azure API Management block on a Subnet — this is the front door that receives web requests.\n2. Place an Azure Functions block on the Network container — this is the serverless code that processes requests.\n3. Place an Azure Cosmos DB block on a Subnet — this is the database that stores your API data.',
+        '1. Place API Management on the first Subnet — this is the front door that receives web requests.\n2. Place Functions on the second Subnet — this is the serverless code that processes requests.\n3. Place Cosmos DB on the third Subnet — this is the database that stores your API data.',
       hints: [
-        'Azure Functions (serverless code that runs on-demand) belong on the Network container, not a specific Subnet.',
+        PLACEMENT_HINT,
         'API Management acts as the public entry point — it receives web requests and routes them to your Function.',
-        'Cosmos DB is a managed cloud database. Place it on a Subnet for network isolation.',
+        FUNCTIONS_SUBNET_HINT,
       ],
       validationRules: [
-        {
-          type: 'block-exists',
-          category: 'delivery',
-          onContainerLayer: 'subnet',
-        },
-        { type: 'block-exists', category: 'compute', onContainerLayer: 'region' },
-        {
-          type: 'block-exists',
-          category: 'data',
-          onContainerLayer: 'subnet',
-        },
+        { type: 'block-exists', category: 'delivery', onContainerLayer: 'subnet' },
+        { type: 'block-exists', category: 'compute', onContainerLayer: 'subnet' },
+        { type: 'block-exists', category: 'data', onContainerLayer: 'subnet' },
       ],
-      checkpoint: serverlessApiCheckpointWithSubnets,
+      checkpoint: serverless.withSubnets,
     },
     {
       id: 'step-serverless-api-wire-flow',
       order: 3,
       title: 'Wire the API Flow',
       instruction:
-        '1. Draw a connection from Internet to API Management.\n2. Draw a connection from API Management to Azure Functions.\n3. Draw a connection from Azure Functions to Cosmos DB.',
+        '1. Add Internet from the External group of the palette.\n2. Connect Internet to API Management.\n3. Connect API Management to Functions.\n4. Connect Functions to Cosmos DB.',
       hints: [
-        'The flow shows how a request travels: a user sends an HTTP (Hypertext Transfer Protocol) request, API Management receives it, triggers a Function, which reads or writes data in Cosmos DB.',
-        'Switch to Connect mode, then click the source block followed by the target block.',
+        CONNECT_HINT,
+        INTERNET_HINT,
+        'The flow shows how a request travels: a user sends an HTTP (Hypertext Transfer Protocol) request, API Management receives it and triggers a Function, which reads or writes data in Cosmos DB.',
       ],
       validationRules: [
         { type: 'connection-exists', sourceCategory: 'internet', targetCategory: 'delivery' },
         { type: 'connection-exists', sourceCategory: 'delivery', targetCategory: 'compute' },
         { type: 'connection-exists', sourceCategory: 'compute', targetCategory: 'data' },
       ],
+      checkpoint: serverless.withBlocks,
     },
     {
       id: 'step-serverless-api-validate',
       order: 4,
       title: 'Validate Your Architecture',
-      instruction: 'Check that your serverless architecture passes all validation rules.',
+      instruction:
+        'Check that your serverless architecture passes all validation rules. Click Validate in the toolbar to review any issues, then click Learn to come back here.',
       hints: [
         'Validation ensures every block is correctly placed inside its container and every connection follows the allowed flow rules.',
-        'Open the Validation panel to see if any placements or connections need fixing.',
         '🎉 Congratulations! You built a serverless API. Next, try the Event-Driven Data Pipeline scenario to learn asynchronous event processing!',
       ],
       validationRules: [{ type: 'architecture-valid' }],
+      checkpoint: serverless.connected,
     },
   ],
 };
 
-const eventPipelineInitialArchitecture: ArchitectureSnapshot = {
-  name: 'Event Pipeline Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scnevt-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnevt-subnet',
-      name: 'Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [],
-};
+// ─── Event-Driven Data Pipeline ────────────────────────────
 
-const eventPipelineCheckpointAfterStep2: ArchitectureSnapshot = {
-  name: 'Event Pipeline Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scnevt-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnevt-subnet',
-      name: 'Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnevt-event',
-      name: 'Azure Event Grid',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'event_grid',
-      category: 'messaging',
-      subtype: 'event-grid',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: -3, y: 0.5, z: -2.5 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnevt-queue',
-      name: 'Azure Service Bus',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'message_queue',
-      category: 'messaging',
-      subtype: 'service-bus',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: -3, y: 0.5, z: 1.5 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [],
-};
+const eventPipelineName = 'Event Pipeline Learning Scenario';
+const eventPipeline = (() => {
+  const p = 'scnevt';
+  const net = vnet(p);
+  const functions = subnet(p, 'functions', 'Functions Subnet', 0);
+  const data = subnet(p, 'data', 'Data Subnet', 2);
+  const events = block(`${p}-events`, 'Event Grid', 'event_grid', 'event-grid', net, -11, 5);
+  const queue = block(`${p}-queue`, 'Service Bus', 'message_queue', 'service-bus', net, -5, 5);
+  const handler = block(
+    `${p}-handler`,
+    'Functions (Event Handler)',
+    'function_compute',
+    'functions',
+    functions,
+    -2,
+    0,
+  );
+  const batch = block(
+    `${p}-batch`,
+    'Functions (Batch Processor)',
+    'function_compute',
+    'functions',
+    functions,
+    2,
+    0,
+  );
+  const storage = block(
+    `${p}-storage`,
+    'Storage Account',
+    'blob_storage',
+    'blob-storage',
+    data,
+    0,
+    0,
+  );
+  const sources = [net, events, queue];
+  const processing = [...sources, functions, handler, batch];
+  const all = [...processing, data, storage];
 
-const eventPipelineCheckpointWithAllBlocks: ArchitectureSnapshot = {
-  name: 'Event Pipeline Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scnevt-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnevt-subnet',
-      name: 'Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnevt-event',
-      name: 'Azure Event Grid',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'event_grid',
-      category: 'messaging',
-      subtype: 'event-grid',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: -3.5, y: 0.5, z: -2.5 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnevt-queue',
-      name: 'Azure Service Bus',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'message_queue',
-      category: 'messaging',
-      subtype: 'service-bus',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: -3.5, y: 0.5, z: 1.5 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnevt-fn-event',
-      name: 'Azure Functions',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'function_compute',
-      category: 'compute',
-      subtype: 'functions',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: 0, y: 0.5, z: -1.5 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnevt-fn-batch',
-      name: 'Azure Functions (Batch)',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'function_compute',
-      category: 'compute',
-      subtype: 'functions',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: 0, y: 0.5, z: 2 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnevt-timer',
-      name: 'Azure Functions Timer Trigger',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'function_compute',
-      category: 'messaging',
-      subtype: 'timer-trigger',
-      provider: 'azure',
-      parentId: 'container-scnevt-vnet',
-      position: { x: 3.5, y: 0.5, z: -0.2 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnevt-storage',
-      name: 'Azure Blob Storage',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'blob_storage',
-      category: 'data',
-      subtype: 'blob-storage',
-      provider: 'azure',
-      parentId: 'container-scnevt-subnet',
-      position: { x: 0, y: 0.5, z: 0 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [],
-};
+  return {
+    withSources: snapshot(eventPipelineName, sources),
+    withFunctions: snapshot(eventPipelineName, processing),
+    withStorage: snapshot(eventPipelineName, all),
+    connected: snapshot(eventPipelineName, all, [
+      [events, handler],
+      [queue, batch],
+      [batch, storage],
+    ]),
+  };
+})();
 
 const eventPipelineScenario: Scenario = {
   id: 'scenario-event-pipeline',
   name: 'Event-Driven Data Pipeline',
   description:
-    'Design an event-driven pipeline — an architecture where events (like a file upload or a timer) automatically trigger processing functions that transform data and store results.',
+    'Design an event-driven pipeline — an architecture where events (like a file upload or a queued message) automatically trigger processing functions that transform data and store results.',
   difficulty: 'advanced',
   category: 'data-pipeline',
   tags: ['event-driven', 'pipeline', 'queue', 'advanced'],
   estimatedMinutes: 12,
-  initialArchitecture: eventPipelineInitialArchitecture,
+  paletteResources: ['network', 'subnet', 'event-grid', 'queue', 'function', 'storage'],
+  initialArchitecture: snapshot(eventPipelineName),
   steps: [
     {
       id: 'step-event-pipeline-add-sources',
       order: 1,
       title: 'Add Event Sources',
       instruction:
-        '1. Create a Network container \u2014 your private cloud network.\n2. Place an Event Grid on the Network container \u2014 it detects when something happens (like a file upload) and notifies other services.\n3. Place a Service Bus on the Network container \u2014 a message queue that buffers work items for processing.',
+        '1. Click VNet in the palette to create your private cloud network.\n2. Place Event Grid on the VNet — it detects when something happens (like a file upload) and notifies other services.\n3. Place Service Bus on the VNet — a message queue that buffers work items for processing.',
       hints: [
-        'Event Grid detects when something happens (like a file upload) and notifies other services. Service Bus is a message queue that buffers work items for processing.',
-        'Both are messaging resources and belong on the Network container, not inside a Subnet.',
+        'Event Grid and Service Bus are both in the Messaging group of the palette.',
+        'Messaging resources belong directly on the VNet, not inside a Subnet.',
       ],
       validationRules: [
         { type: 'block-exists', category: 'messaging', onContainerLayer: 'region' },
-        { type: 'block-exists', category: 'messaging', onContainerLayer: 'region' },
+        { type: 'min-block-count', category: 'messaging', count: 2 },
       ],
     },
     {
@@ -681,60 +487,60 @@ const eventPipelineScenario: Scenario = {
       order: 2,
       title: 'Add Processing Functions',
       instruction:
-        '1. Place an Azure Functions block on the Network container for real-time event processing.\n2. Place a second Azure Functions block on the Network container for batch processing (handling large volumes of data at once).',
+        '1. Add a Subnet inside your network for your functions.\n2. Place Functions on the Subnet for real-time event processing.\n3. Place a second Functions block on the same Subnet for batch processing (handling large volumes of data at once).',
       hints: [
         'Azure Functions are small pieces of code that run automatically when triggered, without managing servers.',
-        'You need two functions: one handles incoming events and another processes batches of data. Both belong on the Network container.',
-      ],
-      validationRules: [{ type: 'min-block-count', category: 'compute', count: 2 }],
-      checkpoint: eventPipelineCheckpointAfterStep2,
-    },
-    {
-      id: 'step-event-pipeline-add-timer-storage',
-      order: 3,
-      title: 'Add a Timer and Storage',
-      instruction:
-        '1. Create a Subnet inside your Network \u2014 for storing pipeline output.\n2. Place a Timer Trigger on the Network container \u2014 a scheduled task that runs automatically at set intervals.\n3. Place a Blob Storage block on the Subnet \u2014 cloud file storage for your pipeline output.',
-      hints: [
-        'The Timer Trigger fires on a schedule (e.g., every hour) to kick off batch processing jobs.',
-        'Blob Storage holds the final output of your pipeline. Place it on a Subnet for network isolation.',
+        'You need two functions: one handles incoming events and another processes batches of data.',
+        FUNCTIONS_SUBNET_HINT,
+        'Functions can also run on a schedule. That is a setting on the function itself, so it does not need its own block.',
       ],
       validationRules: [
-        { type: 'block-exists', category: 'messaging', onContainerLayer: 'region' },
-        {
-          type: 'block-exists',
-          category: 'data',
-          onContainerLayer: 'subnet',
-        },
+        { type: 'min-container-count', containerLayer: 'subnet', count: 1 },
+        { type: 'min-block-count', category: 'compute', count: 2 },
       ],
+      checkpoint: eventPipeline.withSources,
+    },
+    {
+      id: 'step-event-pipeline-add-storage',
+      order: 3,
+      title: 'Add Storage',
+      instruction:
+        '1. Add a second Subnet inside your network for pipeline output.\n2. Place a Storage Account on the second Subnet — cloud file storage for your pipeline output.',
+      hints: [
+        PLACEMENT_HINT,
+        'The Storage Account holds the final output of your pipeline. A separate Subnet keeps it isolated from the functions.',
+      ],
+      validationRules: [
+        { type: 'min-container-count', containerLayer: 'subnet', count: 2 },
+        { type: 'block-exists', category: 'data', onContainerLayer: 'subnet' },
+      ],
+      checkpoint: eventPipeline.withFunctions,
     },
     {
       id: 'step-event-pipeline-connect',
       order: 4,
       title: 'Connect the Pipeline',
       instruction:
-        '1. Draw a connection from Event Grid to the event handler Function.\n2. Draw a connection from Service Bus to the event handler Function.\n3. Draw a connection from Timer Trigger to the batch processor Function.\n4. Draw a connection from the batch processor Function to Blob Storage.',
+        '1. Connect Event Grid to the first Functions block (your event handler).\n2. Connect Service Bus to the second Functions block (your batch processor).\n3. Connect the second Functions block to the Storage Account.',
       hints: [
+        CONNECT_HINT,
         'Events and queues trigger Functions to start processing data.',
-        'Functions process data and write results to Storage.',
-        'Each source connects to its designated processing function — switch to Connect mode and click source then target.',
+        'Functions process data and write results to storage.',
       ],
       validationRules: [
         { type: 'connection-exists', sourceCategory: 'messaging', targetCategory: 'compute' },
-        { type: 'connection-exists', sourceCategory: 'messaging', targetCategory: 'compute' },
         { type: 'connection-exists', sourceCategory: 'compute', targetCategory: 'data' },
       ],
-      checkpoint: eventPipelineCheckpointWithAllBlocks,
+      checkpoint: eventPipeline.withStorage,
     },
     {
       id: 'step-event-pipeline-final-validate',
       order: 5,
       title: 'Validate Your Architecture',
       instruction:
-        'Validate your event-driven pipeline architecture. Open the Validation panel to check for any issues.',
+        'Check that your event-driven pipeline passes all validation rules. Click Validate in the toolbar to review any issues, then click Learn to come back here.',
       hints: [
-        'An event-driven pipeline decouples producers from consumers — validation confirms each event source routes through its own processing function.',
-        'Check that all messaging and compute blocks are on the Network container, with at least 2 Functions for the dual-processing pattern.',
+        'An event-driven pipeline decouples producers from consumers — each event source triggers its own processing function.',
         '🎉 Congratulations! You built an event-driven data pipeline. Next, try the Full-Stack Web App with Event Processing scenario to learn a complete architecture!',
       ],
       validationRules: [
@@ -742,478 +548,154 @@ const eventPipelineScenario: Scenario = {
         { type: 'min-block-count', category: 'compute', count: 2 },
         { type: 'min-container-count', containerLayer: 'region', count: 1 },
       ],
+      checkpoint: eventPipeline.connected,
     },
   ],
 };
 
-const simpleComputeInitialArchitecture: ArchitectureSnapshot = {
-  name: 'Simple Compute Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [],
-  connections: [],
-  externalActors: [],
-};
+// ─── Simple Compute Setup ──────────────────────────────────
 
-const simpleComputeCheckpointNetworkOnly: ArchitectureSnapshot = {
-  name: 'Simple Compute Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scncomp-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [],
-};
+const simpleComputeName = 'Simple Compute Learning Scenario';
+const simpleCompute = (() => {
+  const p = 'scnsimple';
+  const net = vnet(p);
+  const ingress = subnet(p, 'ingress', 'Ingress Subnet', 0);
+  const app = subnet(p, 'app', 'App Subnet', 1);
+  const gateway = block(
+    `${p}-gateway`,
+    'Application Gateway',
+    'application_gateway',
+    'application-gateway',
+    ingress,
+    0,
+    0,
+  );
+  const compute = block(`${p}-compute`, 'App Service', 'app_service', 'app-service', app, 0, 0);
 
-const simpleComputeCheckpointWithSubnet: ArchitectureSnapshot = {
-  name: 'Simple Compute Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scncomp-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scncomp-subnet1',
-      name: 'Subnet 1',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scncomp-vnet',
-      position: { x: 0, y: 0.3, z: 0 },
-      frame: { width: 6, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [],
-};
-
-const simpleComputeCheckpointWithBlocks: ArchitectureSnapshot = {
-  name: 'Simple Compute Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scncomp-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scncomp-subnet1',
-      name: 'Subnet 1',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scncomp-vnet',
-      position: { x: 0, y: 0.3, z: 0 },
-      frame: { width: 6, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scncomp-gw',
-      name: 'Azure Application Gateway',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'application_gateway',
-      category: 'delivery',
-      provider: 'azure',
-      subtype: 'application-gateway',
-      parentId: 'container-scncomp-subnet1',
-      position: { x: -1.5, y: 0.5, z: -2 },
-      metadata: {},
-    },
-    {
-      id: 'block-scncomp-app',
-      name: 'Azure App Service',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'app_service',
-      category: 'compute',
-      provider: 'azure',
-      subtype: 'app-service',
-      parentId: 'container-scncomp-subnet1',
-      position: { x: 1.5, y: 0.5, z: 1 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+  return {
+    networkOnly: snapshot(simpleComputeName, [net]),
+    withSubnets: snapshot(simpleComputeName, [net, ingress, app]),
+    withBlocks: snapshot(simpleComputeName, [net, ingress, app, gateway, compute]),
+  };
+})();
 
 const simpleComputeScenario: Scenario = {
   id: 'scenario-simple-compute',
   name: 'Simple Compute Setup',
   description:
-    'Build the simplest cloud web setup — one network, one Subnet, a gateway to receive traffic, and a managed app service to run your website.',
+    'Build the simplest cloud web setup — one network, two Subnets, a gateway to receive traffic, and a managed app service to run your website.',
   difficulty: 'beginner',
   category: 'web-application',
   tags: ['simple', 'compute', 'app-service', 'beginner'],
   estimatedMinutes: 6,
-  initialArchitecture: simpleComputeInitialArchitecture,
+  paletteResources: ['network', 'subnet', 'app-gateway', 'app-service'],
+  initialArchitecture: snapshot(simpleComputeName),
   steps: [
     {
       id: 'step-simple-compute-create-network',
       order: 1,
       title: 'Create Your Network',
       instruction:
-        'Create a Network container — your private cloud network that isolates your resources from the public internet.',
+        'Click VNet in the palette to create your network — the private cloud space that isolates your resources from the public internet.',
       hints: [
-        'A Network container represents a Virtual Network (VNet). It is the first thing you create in any cloud architecture.',
-        'Click the Network container button in the Command Card to add one to the canvas.',
+        'A Virtual Network (VNet) is the first thing you create in any cloud architecture.',
+        'Look in the Network group of the palette on the left and click VNet once.',
       ],
       validationRules: [{ type: 'container-exists', containerLayer: 'region' }],
     },
     {
-      id: 'step-simple-compute-add-subnet',
+      id: 'step-simple-compute-add-subnets',
       order: 2,
-      title: 'Add a Subnet',
+      title: 'Add Subnets',
       instruction:
-        'Add one Subnet inside your Network. A Subnet is a smaller section that groups related resources together.',
-      hints: [
-        'Subnets help organize your network — in this simple setup, one Subnet is enough to hold all your resources.',
-        'Add a Subnet from the Command Card.',
-      ],
-      validationRules: [{ type: 'min-container-count', containerLayer: 'subnet', count: 1 }],
-      checkpoint: simpleComputeCheckpointNetworkOnly,
+        'Add two Subnets inside your network: one for the gateway and one for your app. A Subnet is a smaller section that groups related resources together.',
+      hints: [GATEWAY_SUBNET_HINT, 'Click Subnet in the Network group of the palette twice.'],
+      validationRules: [{ type: 'min-container-count', containerLayer: 'subnet', count: 2 }],
+      checkpoint: simpleCompute.networkOnly,
     },
     {
       id: 'step-simple-compute-place-tier',
       order: 3,
       title: 'Place Gateway and Compute',
       instruction:
-        '1. Place an Application Gateway on the Subnet — the entry point that receives internet traffic.\n2. Place an App Service on the Subnet — a managed platform that runs your web app without requiring you to manage the underlying server.',
+        '1. Place an Application Gateway on the first Subnet — the entry point that receives internet traffic.\n2. Place an App Service on the second Subnet — a managed platform that runs your web app without requiring you to manage the underlying server.',
       hints: [
+        PLACEMENT_HINT,
         'The Application Gateway receives incoming requests from the internet and forwards them to your app.',
-        'The App Service runs your web application without requiring you to manage the underlying server.',
       ],
       validationRules: [
         { type: 'block-exists', category: 'delivery', onContainerLayer: 'subnet' },
         { type: 'block-exists', category: 'compute', onContainerLayer: 'subnet' },
       ],
-      checkpoint: simpleComputeCheckpointWithSubnet,
+      checkpoint: simpleCompute.withSubnets,
     },
     {
       id: 'step-simple-compute-connect-flow',
       order: 4,
       title: 'Connect the Traffic Flow',
       instruction:
-        '1. Draw a connection from Internet to Application Gateway.\n2. Draw a connection from Application Gateway to App Service.',
+        '1. Add Internet from the External group of the palette.\n2. Connect Internet to Application Gateway.\n3. Connect Application Gateway to App Service.',
       hints: [
-        'Traffic flows from users through the Gateway, which forwards requests to the App Service — this is the basic cloud web pattern.',
-        'Switch to Connect mode, then click the source block followed by the target block to draw each connection.',
+        CONNECT_HINT,
+        INTERNET_HINT,
         '🎉 Congratulations! You built the simplest cloud web setup. Next, try the Three-Tier Web Application scenario to learn how to add a database layer!',
       ],
       validationRules: [
         { type: 'connection-exists', sourceCategory: 'internet', targetCategory: 'delivery' },
         { type: 'connection-exists', sourceCategory: 'delivery', targetCategory: 'compute' },
       ],
-      checkpoint: simpleComputeCheckpointWithBlocks,
+      checkpoint: simpleCompute.withBlocks,
     },
   ],
 };
 
-const dataStorageInitialArchitecture: ArchitectureSnapshot = {
-  name: 'Data Storage Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [],
-  connections: [],
-  externalActors: [],
-};
+// ─── Data Storage Backend ──────────────────────────────────
 
-const dataStorageCheckpointNetworkOnly: ArchitectureSnapshot = {
-  name: 'Data Storage Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scndata-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+const dataStorageName = 'Data Storage Learning Scenario';
+const dataStorage = (() => {
+  const p = 'scndata';
+  const net = vnet(p);
+  const ingress = subnet(p, 'ingress', 'Ingress Subnet', 0);
+  const app = subnet(p, 'app', 'App Subnet', 1);
+  const data = subnet(p, 'data', 'Data Subnet', 2);
+  const subnets = [ingress, app, data];
+  const gateway = block(
+    `${p}-gateway`,
+    'Application Gateway',
+    'application_gateway',
+    'application-gateway',
+    ingress,
+    0,
+    0,
+  );
+  const compute = block(`${p}-compute`, 'Virtual Machine', 'virtual_machine', 'vm', app, 0, 0);
+  const database = block(
+    `${p}-database`,
+    'SQL Database',
+    'sql_database',
+    'sql-database',
+    data,
+    -2,
+    0,
+  );
+  const storage = block(
+    `${p}-storage`,
+    'Storage Account',
+    'blob_storage',
+    'blob-storage',
+    data,
+    2,
+    0,
+  );
+  const appTier = [net, ...subnets, gateway, compute];
 
-const dataStorageCheckpointWithSubnets: ArchitectureSnapshot = {
-  name: 'Data Storage Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scndata-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scndata-subnet-app',
-      name: 'App Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scndata-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scndata-subnet-data',
-      name: 'Data Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scndata-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
-
-const dataStorageCheckpointAppTier: ArchitectureSnapshot = {
-  name: 'Data Storage Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scndata-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scndata-subnet-app',
-      name: 'App Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scndata-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scndata-subnet-data',
-      name: 'Data Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scndata-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scndata-gw',
-      name: 'Azure Application Gateway',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'application_gateway',
-      category: 'delivery',
-      provider: 'azure',
-      subtype: 'application-gateway',
-      parentId: 'container-scndata-subnet-app',
-      position: { x: -4.2, y: 0.5, z: -1.8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scndata-vm',
-      name: 'Azure VM',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'virtual_machine',
-      category: 'compute',
-      provider: 'azure',
-      subtype: 'vm',
-      parentId: 'container-scndata-subnet-app',
-      position: { x: -1.8, y: 0.5, z: 1.2 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
-
-const dataStorageCheckpointFull: ArchitectureSnapshot = {
-  name: 'Data Storage Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scndata-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scndata-subnet-app',
-      name: 'App Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scndata-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scndata-subnet-data',
-      name: 'Data Subnet',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scndata-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scndata-gw',
-      name: 'Azure Application Gateway',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'application_gateway',
-      category: 'delivery',
-      provider: 'azure',
-      subtype: 'application-gateway',
-      parentId: 'container-scndata-subnet-app',
-      position: { x: -4.2, y: 0.5, z: -1.8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scndata-vm',
-      name: 'Azure VM',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'virtual_machine',
-      category: 'compute',
-      provider: 'azure',
-      subtype: 'vm',
-      parentId: 'container-scndata-subnet-app',
-      position: { x: -1.8, y: 0.5, z: 1.2 },
-      metadata: {},
-    },
-    {
-      id: 'block-scndata-db',
-      name: 'Azure SQL Database',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'sql_database',
-      category: 'data',
-      provider: 'azure',
-      subtype: 'sql-database',
-      parentId: 'container-scndata-subnet-data',
-      position: { x: 1.8, y: 0.5, z: -1.8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scndata-blob',
-      name: 'Azure Blob Storage',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'blob_storage',
-      category: 'data',
-      provider: 'azure',
-      subtype: 'blob-storage',
-      parentId: 'container-scndata-subnet-data',
-      position: { x: 4.2, y: 0.5, z: 1.2 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+  return {
+    networkOnly: snapshot(dataStorageName, [net]),
+    withSubnets: snapshot(dataStorageName, [net, ...subnets]),
+    withAppTier: snapshot(dataStorageName, appTier),
+    withData: snapshot(dataStorageName, [...appTier, database, storage]),
+  };
+})();
 
 const dataStorageScenario: Scenario = {
   id: 'scenario-data-storage',
@@ -1224,16 +706,17 @@ const dataStorageScenario: Scenario = {
   category: 'data-pipeline',
   tags: ['data', 'storage', 'database', 'isolation', 'intermediate'],
   estimatedMinutes: 10,
-  initialArchitecture: dataStorageInitialArchitecture,
+  paletteResources: ['network', 'subnet', 'app-gateway', 'vm', 'sql', 'storage'],
+  initialArchitecture: snapshot(dataStorageName),
   steps: [
     {
       id: 'step-data-storage-create-network',
       order: 1,
       title: 'Create the Network',
       instruction:
-        'Create a Network container — the private cloud network where all your backend resources will live.',
+        'Click VNet in the palette to create the private cloud network where all your backend resources will live.',
       hints: [
-        'The Network container (Virtual Network (VNet)) is always the first step in any cloud architecture.',
+        'A Virtual Network (VNet) is always the first step in any cloud architecture.',
         'Once the network is created, you can add Subnets and resources inside it.',
       ],
       validationRules: [{ type: 'container-exists', containerLayer: 'region' }],
@@ -1241,57 +724,57 @@ const dataStorageScenario: Scenario = {
     {
       id: 'step-data-storage-add-subnets',
       order: 2,
-      title: 'Add Application and Data Subnets',
+      title: 'Add Gateway, Application and Data Subnets',
       instruction:
-        '1. Add a Subnet for your application resources (gateway + server).\n2. Add a second Subnet for data services (database + storage).',
+        '1. Add a Subnet for the gateway.\n2. Add a second Subnet for your application server.\n3. Add a third Subnet for data services (database + storage).',
       hints: [
         'Putting app and data resources on separate Subnets improves security — data services are isolated from direct external access.',
-        'Create exactly two Subnets inside the Network container.',
+        GATEWAY_SUBNET_HINT,
       ],
-      validationRules: [{ type: 'min-container-count', containerLayer: 'subnet', count: 2 }],
-      checkpoint: dataStorageCheckpointNetworkOnly,
+      validationRules: [{ type: 'min-container-count', containerLayer: 'subnet', count: 3 }],
+      checkpoint: dataStorage.networkOnly,
     },
     {
       id: 'step-data-storage-deploy-app-tier',
       order: 3,
       title: 'Deploy the Application Tier',
       instruction:
-        '1. Place an Application Gateway on the first Subnet — the entry point that receives internet traffic.\n2. Place a Virtual Machine on the first Subnet — your cloud computer that runs the application.',
+        '1. Place an Application Gateway on the first Subnet — the entry point that receives internet traffic.\n2. Place a Virtual Machine on the second Subnet — your cloud computer that runs the application.',
       hints: [
+        PLACEMENT_HINT,
         'The Application Gateway receives external traffic and forwards it to your server.',
-        'Keep both app-tier resources on the same Subnet for this scenario.',
       ],
       validationRules: [
         { type: 'block-exists', category: 'delivery', onContainerLayer: 'subnet' },
         { type: 'block-exists', category: 'compute', onContainerLayer: 'subnet' },
       ],
-      checkpoint: dataStorageCheckpointWithSubnets,
+      checkpoint: dataStorage.withSubnets,
     },
     {
       id: 'step-data-storage-add-data-services',
       order: 4,
       title: 'Add Data Services',
       instruction:
-        '1. Place a SQL (Structured Query Language) Database on the second Subnet \u2014 structured data storage for your application.\n2. Place a Blob Storage block on the second Subnet \u2014 file storage for images, documents, and backups.',
+        '1. Place a SQL (Structured Query Language) Database on the third Subnet — structured data storage for your application.\n2. Place a Storage Account on the third Subnet — file storage for images, documents, and backups.',
       hints: [
-        'Keeping data resources on a dedicated Subnet isolates them from the application tier.',
+        'Keeping data resources on a dedicated Subnet isolates them from the application tier. Drag them onto the third Subnet.',
         'You need at least two data blocks to complete this step.',
       ],
       validationRules: [
         { type: 'block-exists', category: 'data', onContainerLayer: 'subnet' },
         { type: 'min-block-count', category: 'data', count: 2 },
       ],
-      checkpoint: dataStorageCheckpointAppTier,
+      checkpoint: dataStorage.withAppTier,
     },
     {
       id: 'step-data-storage-wire-flow',
       order: 5,
       title: 'Wire the Data Flow',
       instruction:
-        '1. Draw a connection from Internet to Application Gateway.\n2. Draw a connection from Application Gateway to Virtual Machine.\n3. Draw a connection from Virtual Machine to SQL Database.\n4. Draw a connection from Virtual Machine to Blob Storage.',
+        '1. Add Internet from the External group of the palette.\n2. Connect Internet to Application Gateway.\n3. Connect Application Gateway to Virtual Machine.\n4. Connect Virtual Machine to SQL Database.\n5. Connect Virtual Machine to the Storage Account.',
       hints: [
-        'A data-tier architecture routes traffic from the internet through a gateway to compute, and then from compute to data services — this separation keeps each layer independent.',
-        'Switch to Connect mode, then click the source block followed by the target block for each connection.',
+        CONNECT_HINT,
+        INTERNET_HINT,
         '🎉 Congratulations! You built a data-tier architecture with proper network isolation. Next, try the Event-Driven Data Pipeline scenario to learn asynchronous processing!',
       ],
       validationRules: [
@@ -1299,404 +782,81 @@ const dataStorageScenario: Scenario = {
         { type: 'connection-exists', sourceCategory: 'delivery', targetCategory: 'compute' },
         { type: 'connection-exists', sourceCategory: 'compute', targetCategory: 'data' },
       ],
-      checkpoint: dataStorageCheckpointFull,
+      checkpoint: dataStorage.withData,
     },
   ],
 };
 
-const fullStackInitialArchitecture: ArchitectureSnapshot = {
-  name: 'Full-Stack Event Processing Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [],
-  connections: [],
-  externalActors: [],
-};
+// ─── Full-Stack Web App with Event Processing ──────────────
 
-const fullStackCheckpointFoundation: ArchitectureSnapshot = {
-  name: 'Full-Stack Event Processing Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scnfs-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnfs-subnet1',
-      name: 'Subnet 1',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnfs-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnfs-subnet2',
-      name: 'Subnet 2',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnfs-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-  ],
-  connections: [],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+const fullStackName = 'Full-Stack Event Processing Learning Scenario';
+const fullStack = (() => {
+  const p = 'scnfs';
+  const net = vnet(p);
+  const ingress = subnet(p, 'ingress', 'Ingress Subnet', 0);
+  const app = subnet(p, 'app', 'App Subnet', 1);
+  const data = subnet(p, 'data', 'Data Subnet', 2);
+  const foundation = [net, ingress, app, data];
+  const web = internet(p);
+  const gateway = block(
+    `${p}-gateway`,
+    'Application Gateway',
+    'application_gateway',
+    'application-gateway',
+    ingress,
+    0,
+    0,
+  );
+  const compute = block(`${p}-compute`, 'Virtual Machine', 'virtual_machine', 'vm', app, -3, -2);
+  const database = block(
+    `${p}-database`,
+    'SQL Database',
+    'sql_database',
+    'sql-database',
+    data,
+    -2,
+    0,
+  );
+  const storage = block(
+    `${p}-storage`,
+    'Storage Account',
+    'blob_storage',
+    'blob-storage',
+    data,
+    2,
+    0,
+  );
+  const fn = (slug: string, name: string, x: number) =>
+    block(`${p}-${slug}`, name, 'function_compute', 'functions', app, x, 2);
+  const apiFunction = fn('fn-api', 'Functions (API)', -3);
+  const worker = fn('fn-worker', 'Functions (Worker)', 0);
+  const batch = fn('fn-batch', 'Functions (Batch)', 3);
+  const queue = block(`${p}-queue`, 'Service Bus', 'message_queue', 'service-bus', net, -5, 5);
+  const events = block(`${p}-events`, 'Event Grid', 'event_grid', 'event-grid', net, 5, 5);
 
-const fullStackCheckpointWebData: ArchitectureSnapshot = {
-  name: 'Full-Stack Event Processing Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scnfs-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnfs-subnet1',
-      name: 'Subnet 1',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnfs-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnfs-subnet2',
-      name: 'Subnet 2',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnfs-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-gw',
-      name: 'Azure Application Gateway',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'application_gateway',
-      category: 'delivery',
-      provider: 'azure',
-      subtype: 'application-gateway',
-      parentId: 'container-scnfs-subnet1',
-      position: { x: -4.2, y: 0.5, z: -1.8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-vm',
-      name: 'Azure VM',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'virtual_machine',
-      category: 'compute',
-      provider: 'azure',
-      subtype: 'vm',
-      parentId: 'container-scnfs-subnet1',
-      position: { x: -1.8, y: 0.5, z: 1.2 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-db',
-      name: 'Azure Database for PostgreSQL',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'sql_database',
-      category: 'data',
-      provider: 'azure',
-      subtype: 'sql-database',
-      parentId: 'container-scnfs-subnet2',
-      position: { x: 1.8, y: 0.5, z: -1.8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-storage',
-      name: 'Azure Blob Storage',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'blob_storage',
-      category: 'data',
-      provider: 'azure',
-      subtype: 'blob-storage',
-      parentId: 'container-scnfs-subnet2',
-      position: { x: 4.2, y: 0.5, z: 1.2 },
-      metadata: {},
-    },
-  ],
-  connections: [
-    {
-      id: 'conn-scnfs-internet-gw',
-      from: endpointId('ext-internet', 'output', 'data'),
-      to: endpointId('block-scnfs-gw', 'input', 'data'),
-      metadata: {},
-    },
-    {
-      id: 'conn-scnfs-gw-vm',
-      from: endpointId('block-scnfs-gw', 'output', 'data'),
-      to: endpointId('block-scnfs-vm', 'input', 'data'),
-      metadata: {},
-    },
-    {
-      id: 'conn-scnfs-vm-db',
-      from: endpointId('block-scnfs-vm', 'output', 'data'),
-      to: endpointId('block-scnfs-db', 'input', 'data'),
-      metadata: {},
-    },
-    {
-      id: 'conn-scnfs-vm-storage',
-      from: endpointId('block-scnfs-vm', 'output', 'data'),
-      to: endpointId('block-scnfs-storage', 'input', 'data'),
-      metadata: {},
-    },
-  ],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+  const webTier = [...foundation, web, gateway, compute];
+  const webLinks: Array<[ResourceBlock, ResourceBlock]> = [
+    [web, gateway],
+    [gateway, compute],
+  ];
+  const dataTier = [...webTier, database, storage];
+  const dataLinks: Array<[ResourceBlock, ResourceBlock]> = [
+    ...webLinks,
+    [compute, database],
+    [compute, storage],
+  ];
 
-const fullStackCheckpointWithServerless: ArchitectureSnapshot = {
-  name: 'Full-Stack Event Processing Learning Scenario',
-  version: '1',
-  endpoints: [],
-  nodes: [
-    {
-      id: 'container-scnfs-vnet',
-      name: 'VNet',
-      kind: 'container',
-      layer: 'region',
-      resourceType: CONTAINER_RESOURCE_TYPE.region,
-      category: 'network',
-      provider: 'azure',
-      parentId: null,
-      position: { x: 0, y: 0, z: 0 },
-      frame: { width: 12, height: 0.3, depth: 10 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnfs-subnet1',
-      name: 'Subnet 1',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnfs-vnet',
-      position: { x: -3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'container-scnfs-subnet2',
-      name: 'Subnet 2',
-      kind: 'container',
-      layer: 'subnet',
-      resourceType: CONTAINER_RESOURCE_TYPE.subnet,
-      category: 'network',
-      provider: 'azure',
-      parentId: 'container-scnfs-vnet',
-      position: { x: 3, y: 0.3, z: 0 },
-      frame: { width: 5, height: 0.2, depth: 8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-gw',
-      name: 'Azure Application Gateway',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'application_gateway',
-      category: 'delivery',
-      provider: 'azure',
-      subtype: 'application-gateway',
-      parentId: 'container-scnfs-subnet1',
-      position: { x: -4.2, y: 0.5, z: -1.8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-vm',
-      name: 'Azure VM',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'virtual_machine',
-      category: 'compute',
-      provider: 'azure',
-      subtype: 'vm',
-      parentId: 'container-scnfs-subnet1',
-      position: { x: -1.8, y: 0.5, z: 1.2 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-db',
-      name: 'Azure Database for PostgreSQL',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'sql_database',
-      category: 'data',
-      provider: 'azure',
-      subtype: 'sql-database',
-      parentId: 'container-scnfs-subnet2',
-      position: { x: 1.8, y: 0.5, z: -1.8 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-storage',
-      name: 'Azure Blob Storage',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'blob_storage',
-      category: 'data',
-      provider: 'azure',
-      subtype: 'blob-storage',
-      parentId: 'container-scnfs-subnet2',
-      position: { x: 4.2, y: 0.5, z: 1.2 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-api',
-      name: 'Azure Functions',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'function_compute',
-      category: 'compute',
-      provider: 'azure',
-      subtype: 'functions',
-      parentId: 'container-scnfs-vnet',
-      position: { x: -4, y: 0.5, z: 3 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-worker',
-      name: 'Azure Functions (Worker)',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'function_compute',
-      category: 'compute',
-      provider: 'azure',
-      subtype: 'functions',
-      parentId: 'container-scnfs-vnet',
-      position: { x: 0, y: 0.5, z: 3 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-batch',
-      name: 'Azure Functions (Batch)',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'function_compute',
-      category: 'compute',
-      provider: 'azure',
-      subtype: 'functions',
-      parentId: 'container-scnfs-vnet',
-      position: { x: 4, y: 0.5, z: 3 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-queue',
-      name: 'Azure Service Bus',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'message_queue',
-      category: 'messaging',
-      provider: 'azure',
-      subtype: 'service-bus',
-      parentId: 'container-scnfs-vnet',
-      position: { x: -3, y: 0.5, z: -3 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-event',
-      name: 'Azure Event Grid',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'event_grid',
-      category: 'messaging',
-      provider: 'azure',
-      subtype: 'event-grid',
-      parentId: 'container-scnfs-vnet',
-      position: { x: 0, y: 0.5, z: -3 },
-      metadata: {},
-    },
-    {
-      id: 'block-scnfs-timer',
-      name: 'Azure Event Grid (Timer)',
-      kind: 'resource',
-      layer: 'resource',
-      resourceType: 'event_grid',
-      category: 'operations',
-      provider: 'azure',
-      subtype: 'event-grid',
-      parentId: 'container-scnfs-vnet',
-      position: { x: 3, y: 0.5, z: -3 },
-      metadata: {},
-    },
-  ],
-  connections: [
-    {
-      id: 'conn-scnfs-internet-gw',
-      from: endpointId('ext-internet', 'output', 'data'),
-      to: endpointId('block-scnfs-gw', 'input', 'data'),
-      metadata: {},
-    },
-    {
-      id: 'conn-scnfs-gw-vm',
-      from: endpointId('block-scnfs-gw', 'output', 'data'),
-      to: endpointId('block-scnfs-vm', 'input', 'data'),
-      metadata: {},
-    },
-    {
-      id: 'conn-scnfs-vm-db',
-      from: endpointId('block-scnfs-vm', 'output', 'data'),
-      to: endpointId('block-scnfs-db', 'input', 'data'),
-      metadata: {},
-    },
-    {
-      id: 'conn-scnfs-vm-storage',
-      from: endpointId('block-scnfs-vm', 'output', 'data'),
-      to: endpointId('block-scnfs-storage', 'input', 'data'),
-      metadata: {},
-    },
-  ],
-  externalActors: [
-    { id: 'ext-internet', name: 'Internet', type: 'internet', position: { x: -3, y: 0, z: -3 } },
-  ],
-};
+  return {
+    foundation: snapshot(fullStackName, foundation),
+    withWebTier: snapshot(fullStackName, webTier, webLinks),
+    withData: snapshot(fullStackName, dataTier, dataLinks),
+    withServerless: snapshot(
+      fullStackName,
+      [...dataTier, apiFunction, worker, batch, queue, events],
+      [...dataLinks, [queue, worker], [events, batch]],
+    ),
+  };
+})();
 
 const fullStackScenario: Scenario = {
   id: 'scenario-full-stack',
@@ -1707,21 +867,32 @@ const fullStackScenario: Scenario = {
   category: 'serverless',
   tags: ['full-stack', 'serverless', 'event-driven', 'advanced'],
   estimatedMinutes: 15,
-  initialArchitecture: fullStackInitialArchitecture,
+  paletteResources: [
+    'network',
+    'subnet',
+    'app-gateway',
+    'vm',
+    'sql',
+    'storage',
+    'function',
+    'queue',
+    'event-grid',
+  ],
+  initialArchitecture: snapshot(fullStackName),
   steps: [
     {
       id: 'step-full-stack-foundation',
       order: 1,
       title: 'Build the Network Foundation',
       instruction:
-        '1. Create a Network container — your private cloud network.\n2. Add Subnet 1 inside the Network — for your web tier (gateway + server).\n3. Add Subnet 2 inside the Network — for data services (database + storage).',
+        '1. Click VNet in the palette to create your private cloud network.\n2. Add three Subnets inside it: one for the gateway, one for your app and one for data services.',
       hints: [
-        'Start by creating the Network container (Virtual Network, or VNet), then add two Subnets inside it.',
+        'Start with the Virtual Network (VNet), then click Subnet three times.',
         'Separating web and data resources onto different Subnets improves security and organization.',
       ],
       validationRules: [
         { type: 'container-exists', containerLayer: 'region' },
-        { type: 'min-container-count', containerLayer: 'subnet', count: 2 },
+        { type: 'min-container-count', containerLayer: 'subnet', count: 3 },
       ],
     },
     {
@@ -1729,9 +900,10 @@ const fullStackScenario: Scenario = {
       order: 2,
       title: 'Deploy the Web Tier',
       instruction:
-        '1. Place an Application Gateway on Subnet 1 — the entry point that receives internet traffic.\n2. Place a Virtual Machine (a cloud computer that runs your app) on Subnet 1.\n3. Draw a connection from Internet to Application Gateway.\n4. Draw a connection from Application Gateway to Virtual Machine.',
+        '1. Place an Application Gateway on the first Subnet — the entry point that receives internet traffic.\n2. Place a Virtual Machine (a cloud computer that runs your app) on the second Subnet.\n3. Add Internet from the External group of the palette.\n4. Connect Internet to Application Gateway.\n5. Connect Application Gateway to Virtual Machine.',
       hints: [
-        'The Application Gateway receives internet traffic. The Virtual Machine runs your web application. Both belong on Subnet 1.',
+        CONNECT_HINT,
+        GATEWAY_SUBNET_HINT,
         'Finish the web tier first before adding data or serverless components.',
       ],
       validationRules: [
@@ -1740,16 +912,16 @@ const fullStackScenario: Scenario = {
         { type: 'connection-exists', sourceCategory: 'internet', targetCategory: 'delivery' },
         { type: 'connection-exists', sourceCategory: 'delivery', targetCategory: 'compute' },
       ],
-      checkpoint: fullStackCheckpointFoundation,
+      checkpoint: fullStack.foundation,
     },
     {
       id: 'step-full-stack-data-services',
       order: 3,
       title: 'Add Data Services',
       instruction:
-        '1. Place a PostgreSQL Database (a managed database for structured data) on Subnet 2.\n2. Place a Blob Storage block (cloud file storage for images, documents, and backups) on Subnet 2.\n3. Draw a connection from Virtual Machine to PostgreSQL Database.\n4. Draw a connection from Virtual Machine to Blob Storage.',
+        '1. Place a SQL Database (a managed database for structured data) on the third Subnet.\n2. Place a Storage Account (cloud file storage for images, documents, and backups) on the third Subnet.\n3. Connect Virtual Machine to SQL Database.\n4. Connect Virtual Machine to the Storage Account.',
       hints: [
-        'Keeping data services on a separate Subnet isolates them from direct internet access.',
+        'Keeping data services on a separate Subnet isolates them from direct internet access. Drag them onto the third Subnet.',
         'You need at least one compute-to-data connection for validation to pass.',
       ],
       validationRules: [
@@ -1757,41 +929,44 @@ const fullStackScenario: Scenario = {
         { type: 'min-block-count', category: 'data', count: 2 },
         { type: 'connection-exists', sourceCategory: 'compute', targetCategory: 'data' },
       ],
-      checkpoint: fullStackCheckpointWebData,
+      checkpoint: fullStack.withWebTier,
     },
     {
       id: 'step-full-stack-serverless-layer',
       order: 4,
       title: 'Build the Serverless Layer',
       instruction:
-        'Add the serverless event processing layer on the Network container:\n1. Place an Azure Functions block for the application interface — a small piece of code that runs automatically when triggered.\n2. Place an Azure Functions block for background work (worker).\n3. Place an Azure Functions block for batch processing.\n4. Place a Service Bus (a message queue that buffers work items).\n5. Place an Event Grid (event notifications).\n6. Place a Timer Trigger (a scheduled task that runs at set intervals).\n7. Draw a connection from Service Bus to Worker Function.\n8. Draw a connection from Event Grid to Batch Function.\n9. Draw a connection from Timer Trigger to Batch Function.',
+        'Add the serverless event processing layer:\n1. Place three Functions blocks on the second Subnet: one for your API, one for background work and one for batch processing.\n2. Place Service Bus (a message queue that buffers work items) on the VNet.\n3. Place Event Grid (event notifications) on the VNet.\n4. Connect Service Bus to the second Functions block.\n5. Connect Event Grid to the third Functions block.',
       hints: [
-        'All serverless resources belong on the Network container, not inside a Subnet.',
-        'Messaging resources (Service Bus, Event Grid, Timer) trigger Functions to process data automatically.',
+        'In this diagram, Functions go on a Subnet, and Service Bus and Event Grid go directly on the VNet.',
+        FUNCTIONS_SUBNET_HINT,
+        'Messaging resources trigger Functions to process data automatically.',
       ],
       validationRules: [
         { type: 'min-block-count', category: 'compute', count: 4 },
         { type: 'block-exists', category: 'messaging', onContainerLayer: 'region' },
+        { type: 'min-block-count', category: 'messaging', count: 2 },
         { type: 'connection-exists', sourceCategory: 'messaging', targetCategory: 'compute' },
       ],
-      checkpoint: fullStackCheckpointWithServerless,
+      checkpoint: fullStack.withData,
     },
     {
       id: 'step-full-stack-final-validation',
       order: 5,
       title: 'Validate Your Architecture',
       instruction:
-        'Validate your complete architecture. Open the Validation panel and fix any remaining issues.',
+        'Check that your complete architecture passes all validation rules. Click Validate in the toolbar to review any issues, then click Learn to come back here.',
       hints: [
         'A full-stack architecture combines web serving, data storage, and event processing — validation ensures all three layers are wired correctly.',
-        'Check that you have at least 4 compute blocks (1 Virtual Machine + 3 Functions), 2 Subnets, and that all connections follow allowed patterns.',
+        GATEWAY_SUBNET_HINT,
         '🎉 Congratulations! You built a full-stack architecture with web, data, and serverless event processing. Next, try designing your own architecture from scratch in the editor!',
       ],
       validationRules: [
         { type: 'architecture-valid' },
         { type: 'min-block-count', category: 'compute', count: 4 },
-        { type: 'min-container-count', containerLayer: 'subnet', count: 2 },
+        { type: 'min-container-count', containerLayer: 'subnet', count: 3 },
       ],
+      checkpoint: fullStack.withServerless,
     },
   ],
 };

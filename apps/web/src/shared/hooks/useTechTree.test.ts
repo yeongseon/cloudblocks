@@ -368,6 +368,24 @@ describe('useTechTree constants', () => {
         category: 'vnet-required',
         blockCategory: 'delivery',
       },
+      'api-management': {
+        id: 'api-management',
+        schemaResourceType: 'api_management',
+        label: 'Azure API Management',
+        shortLabel: 'APIM',
+        icon: '🔌',
+        category: 'vnet-optional',
+        blockCategory: 'delivery',
+      },
+      'event-grid': {
+        id: 'event-grid',
+        schemaResourceType: 'event_grid',
+        label: 'Azure Event Grid',
+        shortLabel: 'Event Grid',
+        icon: '📣',
+        category: 'vnet-optional',
+        blockCategory: 'messaging',
+      },
     };
 
     const resourceTypes = [
@@ -398,9 +416,11 @@ describe('useTechTree constants', () => {
       'route-table',
       'private-endpoint',
       'app-gateway',
+      'api-management',
+      'event-grid',
       'managed-identity',
     ];
-    expect(resourceTypes).toHaveLength(28);
+    expect(resourceTypes).toHaveLength(30);
 
     for (const resourceType of resourceTypes) {
       const actual = RESOURCE_DEFINITIONS[resourceType as ResourceType];
@@ -451,11 +471,11 @@ describe('useTechTree constants', () => {
     }
   });
 
-  it('has exactly 13 starter and 15 advanced resources', () => {
+  it('has exactly 13 starter and 17 advanced resources', () => {
     const starter = ALL_RESOURCES.filter((t) => RESOURCE_DEFINITIONS[t].tier === 'starter');
     const advanced = ALL_RESOURCES.filter((t) => RESOURCE_DEFINITIONS[t].tier === 'advanced');
     expect(starter).toHaveLength(13);
-    expect(advanced).toHaveLength(15);
+    expect(advanced).toHaveLength(17);
   });
 });
 

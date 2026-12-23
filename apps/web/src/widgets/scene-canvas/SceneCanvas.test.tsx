@@ -434,6 +434,26 @@ describe('SceneCanvas pointer capture handling', () => {
     expect(mockClearSelection).toHaveBeenCalled();
   });
 
+  it('keeps the connection source while the pointer is released over a block', () => {
+    mockInteractionState = 'connecting';
+    setupStoreMocks();
+
+    const { container } = render(<SceneCanvas />);
+    const viewport = container.querySelector('.scene-viewport') as HTMLDivElement;
+    Object.defineProperty(viewport, 'hasPointerCapture', {
+      configurable: true,
+      value: vi.fn().mockReturnValue(false),
+    });
+    const target = document.createElement('div');
+    target.className = 'block-sprite';
+    viewport.appendChild(target);
+
+    fireEvent.pointerUp(target, { pointerId: 14, clientX: 50, clientY: 50 });
+
+    expect(mockCompleteInteraction).not.toHaveBeenCalled();
+    target.remove();
+  });
+
   it('completes connecting interactions when releasing on empty canvas', () => {
     mockInteractionState = 'connecting';
     setupStoreMocks();

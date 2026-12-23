@@ -84,6 +84,7 @@ export function BuilderView() {
   const sidebarOpen = useUIStore((s) => s.sidebar.isOpen);
   const workspaceId = useArchitectureStore((s) => s.workspace.id);
   const isMobile = useIsMobile();
+  const isLessonOpen = useUIStore((s) => s.drawer.isOpen && s.drawer.activePanel === 'learning');
 
   const showPromoteDialog = useUIStore((s) => s.showPromoteDialog);
   const showRollbackDialog = useUIStore((s) => s.showRollbackDialog);
@@ -234,7 +235,11 @@ export function BuilderView() {
           cancelInteraction();
           return;
         }
-        const { diffMode, setDiffMode } = useUIStore.getState();
+        const { diffMode, setDiffMode, toolMode, setToolMode } = useUIStore.getState();
+        if (toolMode === 'connect') {
+          setToolMode('select');
+          return;
+        }
         if (diffMode) {
           setDiffMode(false);
           return;
@@ -280,7 +285,11 @@ export function BuilderView() {
 
   return (
     <>
-      <div className="builder-shell" data-sidebar-open={sidebarOpen}>
+      <div
+        className="builder-shell"
+        data-sidebar-open={sidebarOpen}
+        data-lesson-open={isLessonOpen}
+      >
         <div className="builder-menubar">
           <MenuBar />
         </div>

@@ -112,16 +112,15 @@ describe('resolveResourcePresentation', () => {
     });
   });
 
-  describe('Path 3: provider-specific subtypes not in RESOURCE_DEFINITIONS', () => {
-    it('resolves api-management for Azure via iconResolver (Path 3)', () => {
-      const result = resolveResourcePresentation('api-management', { provider: 'azure' });
-      expect(result.kind).toBe('resource');
-      expect(result.shortLabel).toBe('APIM');
-      expect(result.displayLabel).toBe('API Management');
-      expect(result.iconUrl).toBeTruthy();
-      expect(result.category).toBe('compute'); // best-effort
-    });
+  it('resolves api-management with its real category now that the palette offers it', () => {
+    const result = resolveResourcePresentation('api-management', { provider: 'azure' });
+    expect(result.shortLabel).toBe('APIM');
+    expect(result.displayLabel).toBe('API Management');
+    expect(result.iconUrl).toBeTruthy();
+    expect(result.category).toBe('delivery');
+  });
 
+  describe('Path 3: provider-specific subtypes not in RESOURCE_DEFINITIONS', () => {
     it('resolves timer-trigger for Azure via iconResolver (Path 3)', () => {
       const result = resolveResourcePresentation('timer-trigger', { provider: 'azure' });
       expect(result.kind).toBe('resource');
