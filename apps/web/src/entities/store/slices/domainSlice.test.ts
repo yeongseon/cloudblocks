@@ -352,6 +352,17 @@ describe('domainSlice – targeted branch coverage', () => {
           expect(overlaps(box(queue, vnet.position), box(subnet))).toBe(false);
         }
       }
+
+      const outer = box(vnet);
+      for (const inner of [
+        ...queues.map((queue) => box(queue, vnet.position)),
+        ...subnets.map((subnet) => box(subnet)),
+      ]) {
+        expect(inner.left).toBeGreaterThanOrEqual(outer.left);
+        expect(inner.right).toBeLessThanOrEqual(outer.right);
+        expect(inner.back).toBeGreaterThanOrEqual(outer.back);
+        expect(inner.front).toBeLessThanOrEqual(outer.front);
+      }
     });
 
     it('puts external actors beside the network, not on top of it', () => {

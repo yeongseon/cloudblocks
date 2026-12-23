@@ -135,6 +135,9 @@ const INTERNET_HINT =
 const GATEWAY_SUBNET_HINT =
   'Azure requires an Application Gateway to have a subnet to itself, so keep every other resource off its Subnet.';
 
+const FUNCTIONS_SUBNET_HINT =
+  'Drawing Functions on a Subnet shows which part of the network they work with. In Azure, Functions run outside the VNet and reach it through VNet integration, a setting you turn on separately.';
+
 const PLACEMENT_HINT =
   'Click an item in the palette to place it on the first Subnet that can take it, or drag it onto the Subnet you want.';
 
@@ -356,7 +359,7 @@ const serverlessApiScenario: Scenario = {
       hints: [
         PLACEMENT_HINT,
         'API Management acts as the public entry point — it receives web requests and routes them to your Function.',
-        'Functions run on-demand: you only pay while your code is handling a request.',
+        FUNCTIONS_SUBNET_HINT,
       ],
       validationRules: [
         { type: 'block-exists', category: 'delivery', onContainerLayer: 'subnet' },
@@ -488,6 +491,7 @@ const eventPipelineScenario: Scenario = {
       hints: [
         'Azure Functions are small pieces of code that run automatically when triggered, without managing servers.',
         'You need two functions: one handles incoming events and another processes batches of data.',
+        FUNCTIONS_SUBNET_HINT,
         'Functions can also run on a schedule. That is a setting on the function itself, so it does not need its own block.',
       ],
       validationRules: [
@@ -934,7 +938,8 @@ const fullStackScenario: Scenario = {
       instruction:
         'Add the serverless event processing layer:\n1. Place three Functions blocks on the second Subnet: one for your API, one for background work and one for batch processing.\n2. Place Service Bus (a message queue that buffers work items) on the VNet.\n3. Place Event Grid (event notifications) on the VNet.\n4. Connect Service Bus to the second Functions block.\n5. Connect Event Grid to the third Functions block.',
       hints: [
-        'Functions go on a Subnet; Service Bus and Event Grid go directly on the VNet.',
+        'In this diagram, Functions go on a Subnet, and Service Bus and Event Grid go directly on the VNet.',
+        FUNCTIONS_SUBNET_HINT,
         'Messaging resources trigger Functions to process data automatically.',
       ],
       validationRules: [

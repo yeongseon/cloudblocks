@@ -318,6 +318,68 @@ export function autosizeContainerTree(
 }
 
 /**
+ * Grow a network so it still encloses its children after one was added.
+ *
+ * Only acts on a child that sticks out, and never shrinks: placing a node must
+ * not undo a size the user chose.
+ */
+export function growNetworkToFit(
+  nodes: (ContainerBlock | ResourceBlock)[],
+  networkId: string,
+): (ContainerBlock | ResourceBlock)[] {
+  const network = nodes.find((node) => node.id === networkId);
+  if (network?.kind !== 'container' || network.resourceType !== 'virtual_network') {
+    return nodes;
+  }
+
+  const children = nodes
+    .filter((node) => node.parentId === networkId)
+    .map((child) =>
+      child.kind === 'container'
+        ? {
+            kind: child.kind,
+            // Container positions are absolute, block positions relative.
+            position: {
+              x: child.position.x - network.position.x,
+              z: child.position.z - network.position.z,
+            },
+            frame: child.frame,
+          }
+        : {
+            kind: child.kind,
+            position: child.position,
+            frame: getBlockDimensions(child.category, child.provider, child.subtype),
+          },
+    );
+  const sticksOut = children.some(
+    ({ position, frame }) =>
+      Math.abs(position.x) + frame.width / 2 > network.frame.width / 2 ||
+      Math.abs(position.z) + frame.depth / 2 > network.frame.depth / 2,
+  );
+  if (!sticksOut) {
+    return nodes;
+  }
+
+  const needed = parentFrameFromChildren(children);
+  const width = Math.max(network.frame.width, needed.width);
+  const depth = Math.max(network.frame.depth, needed.depth);
+
+  const grown: ContainerBlock = {
+    ...network,
+    frame: { ...network.frame, width, depth },
+    ...(network.profileId !== undefined
+      ? {
+          profileId: inferLegacyContainerBlockProfileId({
+            type: network.layer,
+            size: { width, depth },
+          } as Parameters<typeof inferLegacyContainerBlockProfileId>[0]),
+        }
+      : {}),
+  };
+  return nodes.map((node) => (node.id === networkId ? grown : node));
+}
+
+/**
  * First free slot for a new resource on a container.
  *
  * Slots are laid out on the integer CU grid so the result passes

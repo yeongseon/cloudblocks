@@ -42,6 +42,7 @@ import {
   clampWithinParent,
   DEFAULT_PLATE_SIZE,
   findNonOverlappingPosition,
+  growNetworkToFit,
   nextGridPosition,
   blocksOverlapAABB,
   overlapsAnySiblingResource,
@@ -348,9 +349,11 @@ export const createDomainSlice: ArchitectureSlice<DomainSlice> = (set, get) => (
       container.position.x = nonOverlapping.x;
       container.position.z = nonOverlapping.z;
 
+      const nodesWithContainer = [...arch.nodes, container];
+
       return withHistory(state, {
         ...arch,
-        nodes: [...arch.nodes, container],
+        nodes: parentId ? growNetworkToFit(nodesWithContainer, parentId) : nodesWithContainer,
         endpoints: [...arch.endpoints, ...generateEndpointsForBlock(container.id)],
       });
     });
@@ -556,7 +559,10 @@ export const createDomainSlice: ArchitectureSlice<DomainSlice> = (set, get) => (
       };
 
       const provisionalNodes = [...arch.nodes, block];
-      const resizedNodes = autosizeContainerTree(provisionalNodes, [placementId], true);
+      const resizedNodes = growNetworkToFit(
+        autosizeContainerTree(provisionalNodes, [placementId], true),
+        placementId,
+      );
 
       return withHistory(state, {
         ...arch,
