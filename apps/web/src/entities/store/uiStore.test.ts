@@ -579,6 +579,28 @@ describe('useUIStore', () => {
       expect(useUIStore.getState().toolMode).toBe('select');
     });
 
+    it('abandons a half-drawn connection when connect mode is left', () => {
+      useUIStore.getState().startConnecting('block-1');
+      expect(useUIStore.getState().interactionState).toBe('connecting');
+
+      useUIStore.getState().setToolMode('select');
+
+      expect(useUIStore.getState().interactionState).toBe('idle');
+      expect(useUIStore.getState().connectionSource).toBeNull();
+    });
+
+    it('keeps the lesson on screen when a block is selected during it', () => {
+      useUIStore.getState().openDrawer('learning');
+      useUIStore.getState().setSelectedId('block-1');
+
+      expect(useUIStore.getState().selectedId).toBe('block-1');
+      expect(useUIStore.getState().drawer).toEqual({ isOpen: true, activePanel: 'learning' });
+
+      useUIStore.getState().closeDrawer();
+      useUIStore.getState().setSelectedId('block-2');
+      expect(useUIStore.getState().drawer).toEqual({ isOpen: true, activePanel: 'properties' });
+    });
+
     it('should clear connectionSource when setToolMode is called', () => {
       useUIStore.getState().setConnectionSource('block-1');
       expect(useUIStore.getState().connectionSource).toBe('block-1');

@@ -1,7 +1,14 @@
+/* Only the drawn faces react to the pointer. Isometric containers sit side by
+   side with overlapping bounding boxes, so a rectangular hit area would hand a
+   click or a drop on one subnet to its neighbor. */
 .container-sprite {
   position: absolute;
-  pointer-events: auto;
+  pointer-events: none;
   touch-action: none;
+}
+
+.container-img svg > polygon:not([pointer-events='none']) {
+  pointer-events: visiblePainted;
 }
 
 .container-button {
@@ -12,7 +19,7 @@
   padding: 0;
   margin: 0;
   outline: none;
-  pointer-events: auto;
+  pointer-events: none;
   appearance: none;
 }
 

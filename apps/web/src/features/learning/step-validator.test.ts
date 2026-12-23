@@ -235,10 +235,20 @@ describe('evaluateRule', () => {
       const model = createTestModel();
       const rule: StepValidationRule = {
         type: 'connection-exists',
-        sourceCategory: 'network',
+        sourceCategory: 'internet',
         targetCategory: 'delivery',
       };
       expect(evaluateRule(rule, model)).toBe(true);
+    });
+
+    it('does not match an external actor by its storage category', () => {
+      const model = createTestModel();
+      const rule: StepValidationRule = {
+        type: 'connection-exists',
+        sourceCategory: 'network',
+        targetCategory: 'delivery',
+      };
+      expect(evaluateRule(rule, model)).toBe(false);
     });
 
     it('finds gateway to compute connection', () => {

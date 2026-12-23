@@ -1,6 +1,7 @@
 import type { ArchitectureModel, ResourceCategory, ContainerLayer } from './index';
 import type { EndpointType } from './endpoint';
 import type { TemplateCategory } from './template';
+import type { ResourceType as PaletteResourceType } from '../hooks/useTechTree';
 
 // ─── Editor Mode ───────────────────────────────────────────
 
@@ -53,6 +54,8 @@ export interface Scenario {
   category: TemplateCategory;
   tags: string[];
   estimatedMinutes: number;
+  /** Palette items the lesson asks for; shown during the lesson even if they are advanced. */
+  paletteResources?: readonly PaletteResourceType[];
   steps: ScenarioStep[];
   /** The initial architecture state when starting this scenario */
   initialArchitecture: ArchitectureSnapshot;

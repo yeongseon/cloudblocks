@@ -18,7 +18,7 @@ import {
   stopHintSubscription,
 } from '../hint-engine';
 import { registerBuiltinScenarios } from '../scenarios/builtin';
-import { clearScenarioRegistry, getScenario, registerScenario } from '../scenarios/registry';
+import { clearScenarioRegistry } from '../scenarios/registry';
 import type { ArchitectureSnapshot, StepValidationRule } from '../../../shared/types/learning';
 import type {
   ContainerBlock,
@@ -335,7 +335,7 @@ function ensureBlock(category: ResourceCategory, onContainerLayer?: ContainerLay
 
 function ensureConnection(sourceCategory: string, targetCategory: string): void {
   const sourceId =
-    sourceCategory === 'internet' || (sourceCategory === 'network' && targetCategory === 'delivery')
+    sourceCategory === 'internet'
       ? ensureInternetBlock()
       : ensureBlock(sourceCategory as ResourceCategory);
 
@@ -421,30 +421,9 @@ function satisfyRule(rule: StepValidationRule): void {
   }
 }
 
-function remapInternetRulesToNetwork(scenarioId: string): void {
-  const scenario = getScenario(scenarioId);
-  if (!scenario) {
-    return;
-  }
-
-  registerScenario({
-    ...scenario,
-    steps: scenario.steps.map((step) => ({
-      ...step,
-      validationRules: step.validationRules.map((rule) =>
-        rule.type === 'connection-exists' && rule.sourceCategory === 'internet'
-          ? { ...rule, sourceCategory: 'network' }
-          : rule,
-      ),
-    })),
-  });
-}
-
 describe('learning integration flow', () => {
   beforeEach(() => {
     registerBuiltinScenarios();
-    remapInternetRulesToNetwork('scenario-three-tier');
-    remapInternetRulesToNetwork('scenario-serverless-api');
     resetStores();
   });
 
@@ -552,6 +531,7 @@ describe('learning integration flow', () => {
 
     expect(useLearningStore.getState().isCurrentStepComplete).toBe(false);
 
+    satisfyRule({ type: 'container-exists', containerLayer: 'subnet' });
     satisfyRule({ type: 'container-exists', containerLayer: 'subnet' });
     expect(useLearningStore.getState().isCurrentStepComplete).toBe(false);
 

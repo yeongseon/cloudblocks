@@ -38,6 +38,7 @@ This table covers all 28 creation-palette resources. For Azure, Terraform export
 | Delivery | Front Door | Unsupported | Fallback `aws_lb` | Fallback `google_compute_backend_service` |
 | Delivery | Internal LB | Unsupported | Fallback `aws_lb` | Specific `google_compute_url_map` |
 | Delivery | Application Gateway | Specific `azurerm_application_gateway` | Specific `aws_lb` | Specific `google_compute_url_map` |
+| Delivery | API Management | Specific `azurerm_api_management` | Specific `aws_apigatewayv2_api` | Specific `google_api_gateway_api` |
 | Compute | Functions | Specific `azurerm_linux_function_app` | Specific `aws_lambda_function` | Specific `google_cloudfunctions2_function` |
 | Compute | App Service | Specific `azurerm_linux_web_app` | Fallback `aws_instance` | Fallback `google_cloud_run_v2_service` |
 | Compute | Container Instances | Unsupported | Specific `aws_ecs_service` | Specific `google_cloud_run_v2_service` |
@@ -49,6 +50,7 @@ This table covers all 28 creation-palette resources. For Azure, Terraform export
 | Data | Redis Cache | Unsupported | Fallback `aws_db_instance` | Fallback `google_sql_database_instance` |
 | Messaging | Queue | Specific `azurerm_servicebus_namespace` | Specific `aws_sqs_queue` | Specific `google_pubsub_topic` |
 | Messaging | Event Hubs | Unsupported | Specific `aws_cloudwatch_event_bus` | Specific `google_eventarc_trigger` |
+| Messaging | Event Grid | Specific `azurerm_eventgrid_topic` | Specific `aws_cloudwatch_event_bus` | Specific `google_eventarc_trigger` |
 | Security | Key Vault | Unsupported | Fallback `aws_iam_role` | Fallback `google_compute_security_policy` |
 | Security | Firewall | Unsupported | Fallback `aws_iam_role` | Specific `google_compute_security_policy` |
 | Security | Network Security Group | Specific `azurerm_network_security_group` | Fallback `aws_iam_role` | Specific `google_compute_security_policy` |

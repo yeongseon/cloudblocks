@@ -331,6 +331,11 @@ export function nextGridPosition(
   plateSize: { width: number; depth: number },
   blockSize?: { width: number; depth: number },
   containerHeight: number = 0.5,
+  /** Child containers sharing this parent, positioned relative to its center. */
+  childContainers: ReadonlyArray<{
+    position: { x: number; z: number };
+    frame: { width: number; depth: number };
+  }> = [],
 ): Position {
   const size = {
     width: blockSize?.width ?? DEFAULT_BLOCK_SIZE.width,
@@ -348,15 +353,20 @@ export function nextGridPosition(
       size: getBlockDimensions(block.category, block.provider, block.subtype),
     }));
 
-  for (let index = 0; index <= existingBlocks.length; index += 1) {
+  // Child containers can cover many cells, so let the scan run past them.
+  const candidateCount =
+    existingBlocks.length +
+    (childContainers.length > 0 ? maxCols * Math.ceil(plateSize.depth / stepZ) : 0);
+
+  for (let index = 0; index <= candidateCount; index += 1) {
     const candidate = {
       x: startX + (index % maxCols) * stepX,
       z: 0 - Math.floor(index / maxCols) * stepZ,
     };
 
-    const collides = occupied.some((other) =>
-      planarOverlap(candidate, size, other.position, other.size),
-    );
+    const collides =
+      occupied.some((other) => planarOverlap(candidate, size, other.position, other.size)) ||
+      childContainers.some((child) => planarOverlap(candidate, size, child.position, child.frame));
 
     if (!collides) {
       return { x: candidate.x, y: containerHeight, z: candidate.z };

@@ -19,6 +19,8 @@ const supportedPaletteResourceTypes = new Map([
   ['vm', 'azurerm_linux_virtual_machine'],
   ['nsg', 'azurerm_network_security_group'],
   ['app-gateway', 'azurerm_application_gateway'],
+  ['api-management', 'azurerm_api_management'],
+  ['event-grid', 'azurerm_eventgrid_topic'],
 ]);
 
 function makePaletteBlock(

@@ -176,6 +176,21 @@ describe('MenuBar', () => {
     vi.restoreAllMocks();
   });
 
+  it('enters and leaves connect mode from the toolbar', async () => {
+    const user = userEvent.setup();
+    render(<MenuBar />);
+
+    const connect = screen.getByRole('button', { name: 'Connect' });
+    expect(connect).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(connect);
+    expect(useUIStore.getState().toolMode).toBe('connect');
+    expect(connect).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(connect);
+    expect(useUIStore.getState().toolMode).toBe('select');
+  });
+
   it('renders compact logo, logo menu trigger, workspace button, and quick actions', () => {
     render(<MenuBar />);
 

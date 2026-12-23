@@ -284,11 +284,14 @@ function PaletteExternalGroup({
 export function SidebarPalette() {
   const architecture = useArchitectureStore((s) => s.workspace.architecture);
   const techTree = useTechTree(architecture);
+  const lessonResources = useArchitectureStore((s) => s.activeScenario?.paletteResources);
+  const isLessonActive = useArchitectureStore((s) => s.activeScenario !== null);
   const addNode = useArchitectureStore((s) => s.addNode);
   const addExternalBlock = useArchitectureStore((s) => s.addExternalBlock);
   const activeProvider = useUIStore((s) => s.activeProvider);
   const startPlacing = useUIStore((s) => s.startPlacing);
   const cancelInteraction = useUIStore((s) => s.cancelInteraction);
+  const requestFitToContent = useUIStore((s) => s.requestFitToContent);
   const isSoundMuted = useUIStore((s) => s.isSoundMuted);
   const isMobile = useIsMobile();
 
@@ -323,7 +326,7 @@ export function SidebarPalette() {
           // When searching, ignore tier filter so users can discover advanced resources
           if (!isSearching && !showAdvanced) {
             const def = RESOURCE_DEFINITIONS[type];
-            if (def.tier === 'advanced') return false;
+            if (def.tier === 'advanced' && !lessonResources?.includes(type)) return false;
           }
           if (!normalizedQuery) return true;
           // Use blockPresentation resolver for search to match displayed labels
@@ -343,7 +346,7 @@ export function SidebarPalette() {
 
       return { groupId, resources };
     }).filter((group) => group.resources.length > 0);
-  }, [activeProvider, normalizedQuery, showAdvanced]);
+  }, [activeProvider, normalizedQuery, showAdvanced, lessonResources]);
 
   const totalResourceCount = ALL_RESOURCES.length;
 
@@ -428,7 +431,23 @@ export function SidebarPalette() {
         interactable.unset();
       });
     };
-  }, [activeProvider, cancelInteraction, startPlacing, isMobile]);
+    // Buttons appear, disappear and unlock as the learner works, so re-scan when
+    // that happens; otherwise items unlocked after mount can never be dragged.
+  }, [
+    activeProvider,
+    cancelInteraction,
+    startPlacing,
+    isMobile,
+    groupedResources,
+    collapsedGroups,
+    techTree.hasVNet,
+  ]);
+
+  // A lesson canvas is narrower, and click-to-place grows the network past its
+  // edge, so keep whatever was just added in view.
+  const keepLessonInView = useCallback(() => {
+    if (isLessonActive) requestFitToContent();
+  }, [isLessonActive, requestFitToContent]);
 
   const handleCreate = useCallback(
     (type: ResourceType) => {
@@ -446,6 +465,7 @@ export function SidebarPalette() {
             layer: 'region',
           });
           playSound('block-snap');
+          keepLessonInView();
         } else if (type === 'subnet') {
           const targetId = techTree.getTargetPlateId(type);
           if (targetId) {
@@ -457,6 +477,7 @@ export function SidebarPalette() {
               layer: 'subnet',
             });
             playSound('block-snap');
+            keepLessonInView();
           }
         }
         return;
@@ -494,16 +515,18 @@ export function SidebarPalette() {
         subtype: remapSubtype(def.azureSubtype ?? def.schemaResourceType, activeProvider),
       });
       playSound('block-snap');
+      keepLessonInView();
     },
-    [activeProvider, addNode, playSound, techTree],
+    [activeProvider, addNode, keepLessonInView, playSound, techTree],
   );
 
   const handleAddExternal = useCallback(
     (type: 'internet' | 'browser') => {
       addExternalBlock(type);
       playSound('block-snap');
+      keepLessonInView();
     },
-    [addExternalBlock, playSound],
+    [addExternalBlock, keepLessonInView, playSound],
   );
 
   const toggleGroup = useCallback((groupId: CreationGroupId | 'external') => {

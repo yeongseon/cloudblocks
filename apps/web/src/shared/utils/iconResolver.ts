@@ -142,6 +142,8 @@ const AZURE_RESOURCE_ICONS: Record<string, string> = {
   'route-table': '/azure-icons/route-table.svg',
   'private-endpoint': '/azure-icons/private-endpoint.svg',
   'app-gateway': '/azure-icons/application-gateway.svg',
+  'api-management': '/azure-icons/api-management.svg',
+  'event-grid': '/azure-icons/event-grid.svg',
   monitor: '/azure-icons/monitor.svg',
   redis: '/azure-icons/cache-redis.svg',
 };
@@ -175,6 +177,8 @@ const AWS_RESOURCE_ICONS: Record<string, string> = {
   'route-table': '/aws-icons/route-table.svg',
   'private-endpoint': '/aws-icons/privatelink.svg',
   'app-gateway': '/aws-icons/alb.svg',
+  'api-management': '/aws-icons/api-gateway.svg',
+  'event-grid': '/aws-icons/eventbridge.svg',
   monitor: '/aws-icons/cloudwatch.svg',
   redis: '/aws-icons/elasticache.svg',
 };
@@ -206,6 +210,8 @@ const GCP_RESOURCE_ICONS: Record<string, string> = {
   'route-table': '/gcp-icons/vpc.svg',
   'private-endpoint': '/gcp-icons/vpc.svg',
   'app-gateway': '/gcp-icons/cloud-load-balancing.svg',
+  'api-management': '/gcp-icons/api-gateway.svg',
+  'event-grid': '/gcp-icons/eventarc.svg',
   monitor: '/gcp-icons/cloud-monitoring.svg',
   redis: '/gcp-icons/memorystore.svg',
 };

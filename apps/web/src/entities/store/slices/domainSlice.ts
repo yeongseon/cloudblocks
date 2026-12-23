@@ -325,10 +325,25 @@ export const createDomainSlice: ArchitectureSlice<DomainSlice> = (set, get) => (
           frame: { width: candidate.frame.width, depth: candidate.frame.depth },
         }));
 
+      // Blocks already sitting directly on the parent would disappear underneath.
+      const blocksOnParent = parentPlate
+        ? arch.nodes
+            .filter(isResource)
+            .filter((candidate) => candidate.parentId === parentPlate.id)
+            .map((candidate) => ({
+              id: candidate.id,
+              position: {
+                x: parentPlate.position.x + candidate.position.x,
+                z: parentPlate.position.z + candidate.position.z,
+              },
+              frame: getBlockDimensions(candidate.category, candidate.provider, candidate.subtype),
+            }))
+        : [];
+
       const nonOverlapping = findNonOverlappingPosition(
         { x: container.position.x, z: container.position.z },
         { width: container.frame.width, depth: container.frame.depth },
-        sameLevelSiblings,
+        [...sameLevelSiblings, ...blocksOnParent],
       );
       container.position.x = nonOverlapping.x;
       container.position.z = nonOverlapping.z;
@@ -444,22 +459,30 @@ export const createDomainSlice: ArchitectureSlice<DomainSlice> = (set, get) => (
             ).depth,
           },
         }));
-        if (!isExternalResourceType(resolvedResourceType)) {
-          rootSiblings.push(
-            ...arch.nodes
-              .filter(
-                (candidate): candidate is ContainerBlock =>
-                  candidate.kind === 'container' && candidate.parentId === null,
-              )
-              .map((candidate) => ({
-                id: candidate.id,
-                position: { x: candidate.position.x, z: candidate.position.z },
-                frame: { width: candidate.frame.width, depth: candidate.frame.depth },
-              })),
-          );
-        }
+        const rootContainers = arch.nodes
+          .filter(isContainer)
+          .filter((candidate) => candidate.parentId === null)
+          .map((candidate) => ({
+            id: candidate.id,
+            position: { x: candidate.position.x, z: candidate.position.z },
+            frame: { width: candidate.frame.width, depth: candidate.frame.depth },
+          }));
+        rootSiblings.push(...rootContainers);
+
+        // External actors sit outside the network, to its left like in the
+        // built-in templates. On top of it they would hide the blocks inside.
+        const startPosition =
+          isExternalResourceType(resolvedResourceType) && rootContainers.length > 0
+            ? {
+                x:
+                  Math.floor(
+                    Math.min(...rootContainers.map((c) => c.position.x - c.frame.width / 2)),
+                  ) - 6,
+                z: 4,
+              }
+            : { x: -3, z: -3 };
         const nonOverlappingPosition = findNonOverlappingPosition(
-          { x: -3, z: -3 },
+          startPosition,
           {
             width: getBlockDimensions(category, provider, subtype).width,
             depth: getBlockDimensions(category, provider, subtype).depth,
@@ -517,6 +540,15 @@ export const createDomainSlice: ArchitectureSlice<DomainSlice> = (set, get) => (
           container.frame,
           getBlockDimensions(category, provider, subtype),
           container.frame.height,
+          containers
+            .filter((candidate) => candidate.parentId === placementId)
+            .map((candidate) => ({
+              position: {
+                x: candidate.position.x - container.position.x,
+                z: candidate.position.z - container.position.z,
+              },
+              frame: candidate.frame,
+            })),
         ),
         metadata: {},
         ...(resolvedSubtype ? { subtype: resolvedSubtype } : {}),

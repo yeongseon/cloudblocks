@@ -393,6 +393,13 @@ export const useUIStore = create<UIState>((set, get) => {
     set({ drawer: getDrawerState(panel) });
   };
 
+  /** Reveal properties for a new selection, unless a lesson is on screen. */
+  const _showProperties = () => {
+    const { drawer } = get();
+    if (drawer.isOpen && drawer.activePanel === 'learning') return;
+    get().openDrawer('properties');
+  };
+
   return {
     appView: (loadWorkspaces().length > 0 ? 'builder' : 'landing') as AppView,
     setAppView: (view) => {
@@ -411,7 +418,7 @@ export const useUIStore = create<UIState>((set, get) => {
       const selectedIds = id !== null ? new Set([id]) : new Set<string>();
       set({ selectedIds, selectedId: id });
       if (id !== null) {
-        get().openDrawer('properties');
+        _showProperties();
       }
     },
     addToSelection: (id) => {
@@ -420,7 +427,7 @@ export const useUIStore = create<UIState>((set, get) => {
       const selectedId = next.size > 0 ? (next.values().next().value ?? null) : null;
       set({ selectedIds: next, selectedId });
       if (next.size === 1) {
-        get().openDrawer('properties');
+        _showProperties();
       }
     },
     removeFromSelection: (id) => {
@@ -440,7 +447,7 @@ export const useUIStore = create<UIState>((set, get) => {
       const selectedId = next.size > 0 ? (next.values().next().value ?? null) : null;
       set({ selectedIds: next, selectedId });
       if (next.size === 1) {
-        get().openDrawer('properties');
+        _showProperties();
       }
     },
     setSelectedIds: (ids) => {
@@ -448,7 +455,7 @@ export const useUIStore = create<UIState>((set, get) => {
       const selectedId = next.size > 0 ? (next.values().next().value ?? null) : null;
       set({ selectedIds: next, selectedId });
       if (next.size === 1) {
-        get().openDrawer('properties');
+        _showProperties();
       }
     },
     clearSelection: () => {
@@ -456,7 +463,13 @@ export const useUIStore = create<UIState>((set, get) => {
     },
 
     toolMode: 'select',
-    setToolMode: (mode) => set({ toolMode: mode, connectionSource: null }),
+    setToolMode: (mode) =>
+      set((s) => ({
+        toolMode: mode,
+        connectionSource: null,
+        magneticSnapTargetId: null,
+        interactionState: s.interactionState === 'connecting' ? 'idle' : s.interactionState,
+      })),
 
     activeProvider: 'azure',
     setActiveProvider: (provider) => set({ activeProvider: provider }),

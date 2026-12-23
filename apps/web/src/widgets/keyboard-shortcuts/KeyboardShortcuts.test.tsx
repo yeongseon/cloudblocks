@@ -69,7 +69,7 @@ describe('KeyboardShortcuts', () => {
     expect(screen.getByText('Undo')).toBeInTheDocument();
     expect(screen.getByText('Redo')).toBeInTheDocument();
     expect(screen.getByText('Delete selected element')).toBeInTheDocument();
-    expect(screen.getByText('Deselect / Cancel placement')).toBeInTheDocument();
+    expect(screen.getByText('Deselect / Cancel placement / Stop connecting')).toBeInTheDocument();
     expect(screen.getByText('Show keyboard shortcuts')).toBeInTheDocument();
     expect(screen.getByText('Toggle sidebar palette')).toBeInTheDocument();
   });
@@ -107,7 +107,7 @@ describe('KeyboardShortcuts', () => {
       'Undo',
       'Redo (alternative)',
       'Delete selected element',
-      'Deselect / Cancel placement',
+      'Deselect / Cancel placement / Stop connecting',
       'Show keyboard shortcuts',
     ];
 

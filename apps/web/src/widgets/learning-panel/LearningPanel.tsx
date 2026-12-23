@@ -32,22 +32,29 @@ function getRuleIdentifier(rule: StepValidationRule): string {
   }
 }
 
+/** Lessons talk about the network, not its internal `region` layer. */
+function containerName(layer: string): string {
+  return layer === 'region' ? 'network' : layer;
+}
+
 function describeRule(rule: StepValidationRule): string {
   switch (rule.type) {
     case 'container-exists':
-      return `Add a ${rule.containerLayer} container`;
+      return `Add a ${containerName(rule.containerLayer)}`;
     case 'block-exists':
-      return `Add a ${rule.category} node`;
+      return rule.onContainerLayer
+        ? `Add a ${rule.category} node on a ${containerName(rule.onContainerLayer)}`
+        : `Add a ${rule.category} node`;
     case 'connection-exists':
       return `Connect ${rule.sourceCategory} to ${rule.targetCategory}`;
     case 'entity-on-container':
-      return `Place ${rule.entityCategory} on ${rule.containerLayer} container`;
+      return `Place ${rule.entityCategory} on ${containerName(rule.containerLayer)}`;
     case 'architecture-valid':
       return 'Fix validation issues';
     case 'min-block-count':
       return `Add at least ${rule.count} ${rule.category} node(s)`;
     case 'min-container-count':
-      return `Add at least ${rule.count} ${rule.containerLayer} container(s)`;
+      return `Add at least ${rule.count} ${containerName(rule.containerLayer)}(s)`;
     default:
       return 'Complete requirement';
   }

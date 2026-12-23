@@ -39,7 +39,7 @@ On the empty canvas, you will see two options:
 | **Start Learning**              | Opens the Scenario Gallery with guided architecture patterns     |
 | **Practice on Blank Canvas**    | Dismisses the overlay so you can build manually from the sidebar |
 
-Click **Start Learning** and select **Three-Tier Web Application**. This loads a guided scenario with an Application Gateway, VM, SQL Database, and Blob Storage — all pre-wired with connections.
+Click **Start Learning** and start **Build a Three-Tier Web Application**. The lesson panel opens beside the canvas and walks you through building it yourself: a network with three subnets, an Application Gateway, a VM and a SQL Database, then the connections between them. To start from a finished design instead, open **Templates**.
 
 ---
 

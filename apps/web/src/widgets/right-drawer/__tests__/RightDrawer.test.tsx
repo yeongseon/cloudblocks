@@ -150,10 +150,18 @@ describe('RightDrawer', () => {
   });
 
   it('renders backdrop only when open', () => {
-    useUIStore.getState().openDrawer('learning');
+    useUIStore.getState().openDrawer('scenarios');
     render(<RightDrawer />);
 
     expect(screen.getByTestId('drawer-backdrop')).toBeInTheDocument();
+  });
+
+  it('leaves the canvas reachable while a lesson is open', () => {
+    useUIStore.getState().openDrawer('learning');
+    render(<RightDrawer />);
+
+    expect(screen.getByTestId('right-drawer')).toBeInTheDocument();
+    expect(screen.queryByTestId('drawer-backdrop')).not.toBeInTheDocument();
   });
 
   it('sets drawer width from panel minWidth', () => {

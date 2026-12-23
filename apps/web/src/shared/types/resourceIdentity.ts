@@ -15,8 +15,6 @@ import { toAzureSubtypeCandidates } from '../utils/providerMapping';
 
 /** Azure subtypes used by built-in templates that have no palette definition. */
 const TEMPLATE_ONLY_ALIASES: Readonly<Record<string, ResourceType>> = {
-  'api-management': 'api_management',
-  'event-grid': 'event_grid',
   'timer-trigger': 'function_compute',
   'azure-postgresql': 'relational_database',
   'azure-cache-for-redis': 'cache_store',

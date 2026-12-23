@@ -261,8 +261,8 @@ describe('SidebarPalette', () => {
 
     it('shows only starter tier resources plus externals by default', () => {
       render(<SidebarPalette />);
-      // 13 starter resources + 2 external = 15 visible, total = 28 + 2 = 30
-      expect(screen.getByText(/Showing 15 of 30/)).toBeInTheDocument();
+      // 13 starter resources + 2 external = 15 visible, total = 30 + 2 = 32
+      expect(screen.getByText(/Showing 15 of 32/)).toBeInTheDocument();
     });
 
     it('shows all resources when Show Advanced checkbox is checked', async () => {
@@ -272,8 +272,32 @@ describe('SidebarPalette', () => {
       const checkbox = screen.getByRole('checkbox');
       await user.click(checkbox);
 
-      // 28 resources + 2 external = 30 visible of 30 total
-      expect(screen.getByText(/Showing 30 of 30/)).toBeInTheDocument();
+      // 30 resources + 2 external = 32 visible of 32 total
+      expect(screen.getByText(/Showing 32 of 32/)).toBeInTheDocument();
+    });
+
+    it('shows the advanced resources the active lesson asks for', () => {
+      useArchitectureStore.setState({
+        activeScenario: {
+          id: 'lesson',
+          name: 'Lesson',
+          description: '',
+          difficulty: 'beginner',
+          category: 'general',
+          tags: [],
+          estimatedMinutes: 1,
+          paletteResources: ['app-gateway'],
+          steps: [],
+          initialArchitecture: { ...baseArchitecture },
+        },
+      });
+
+      render(<SidebarPalette />);
+
+      expect(document.querySelector('[data-resource-type="app-gateway"]')).not.toBeNull();
+      expect(document.querySelector('[data-resource-type="firewall"]')).toBeNull();
+
+      useArchitectureStore.setState({ activeScenario: null });
     });
 
     describe('drag-to-create interaction', () => {
@@ -377,6 +401,9 @@ describe('SidebarPalette', () => {
         const endEvent = {
           target: vmButton,
         };
+
+        // Re-scanning the revealed buttons also cancels; only count the drag ends.
+        cancelInteractionSpy.mockClear();
 
         // First end call
         listeners.end(endEvent);

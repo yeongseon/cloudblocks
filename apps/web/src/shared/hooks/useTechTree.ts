@@ -35,6 +35,8 @@ export type ResourceType =
   | 'route-table'
   | 'private-endpoint'
   | 'app-gateway'
+  | 'api-management'
+  | 'event-grid'
   | 'managed-identity';
 
 export interface ResourceDefinition {
@@ -384,6 +386,28 @@ export const RESOURCE_DEFINITIONS: Record<ResourceType, ResourceDefinition> = {
     disabledReason:
       'Create a Network first. Application Gateways typically use a dedicated subnet.',
   },
+  'api-management': {
+    id: 'api-management',
+    schemaResourceType: 'api_management',
+    azureSubtype: 'api-management',
+    label: 'Azure API Management',
+    shortLabel: 'APIM',
+    icon: '🔌',
+    category: 'vnet-optional',
+    blockCategory: 'delivery',
+    tier: 'advanced',
+  },
+  'event-grid': {
+    id: 'event-grid',
+    schemaResourceType: 'event_grid',
+    azureSubtype: 'event-grid',
+    label: 'Azure Event Grid',
+    shortLabel: 'Event Grid',
+    icon: '📣',
+    category: 'vnet-optional',
+    blockCategory: 'messaging',
+    tier: 'advanced',
+  },
 };
 
 // ─── Provider-Specific Labels ─────────────────────────────
@@ -423,6 +447,8 @@ const PROVIDER_LABELS: Record<ProviderType, Partial<Record<ResourceType, Provide
     'route-table': { label: 'Route Table', shortLabel: 'RT' },
     'private-endpoint': { label: 'PrivateLink', shortLabel: 'PL' },
     'app-gateway': { label: 'Application Load Balancer', shortLabel: 'ALB' },
+    'api-management': { label: 'Amazon API Gateway', shortLabel: 'API GW' },
+    'event-grid': { label: 'Amazon EventBridge', shortLabel: 'EvBridge' },
   },
   gcp: {
     network: { label: 'VPC Network', shortLabel: 'VPC' },
@@ -452,6 +478,8 @@ const PROVIDER_LABELS: Record<ProviderType, Partial<Record<ResourceType, Provide
     'route-table': { label: 'VPC Routes', shortLabel: 'Routes' },
     'private-endpoint': { label: 'Private Service Connect', shortLabel: 'PSC' },
     'app-gateway': { label: 'HTTP(S) Load Balancer', shortLabel: 'HTTPS-LB' },
+    'api-management': { label: 'API Gateway', shortLabel: 'API GW' },
+    'event-grid': { label: 'Eventarc', shortLabel: 'Eventarc' },
   },
 };
 

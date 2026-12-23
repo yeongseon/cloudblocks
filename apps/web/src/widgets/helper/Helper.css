@@ -9,6 +9,14 @@
   pointer-events: none;
 }
 
+/* Keep clear of the lesson's own buttons while its panel is docked. */
+@media (min-width: 769px) {
+  .builder-shell[data-lesson-open='true'] ~ .helper-widget {
+    right: 384px;
+    bottom: 68px;
+  }
+}
+
 .helper-widget__toggle {
   width: 40px;
   height: 40px;

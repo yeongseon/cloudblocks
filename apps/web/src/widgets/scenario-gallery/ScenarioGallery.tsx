@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useUIStore } from '../../entities/store/uiStore';
 import {
   listScenarios,
   listScenariosByDifficulty,
@@ -29,16 +28,16 @@ const categoryKeys: Array<ScenarioDifficulty | 'all'> = [
 ];
 
 export function ScenarioGallery() {
-  const closeDrawer = useUIStore((s) => s.closeDrawer);
   const [activeDifficulty, setActiveDifficulty] = useState<ScenarioDifficulty | 'all'>('all');
 
   const scenarios =
     activeDifficulty === 'all' ? listScenarios() : listScenariosByDifficulty(activeDifficulty);
 
   const handleStart = (id: string) => {
-    startLearningScenario(id);
+    // The engine swaps this drawer over to the lesson panel; closing the drawer
+    // here would hide the lesson the learner just started.
     setActiveDifficulty('all');
-    closeDrawer();
+    startLearningScenario(id);
   };
 
   return (

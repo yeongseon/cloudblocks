@@ -358,6 +358,20 @@ describe('BuilderView', () => {
       });
     });
 
+    it('leaves connect mode on Escape before touching the selection', async () => {
+      const user = userEvent.setup();
+
+      useUIStore.setState({ toolMode: 'connect', connectionSource: null, selectedId: 'node-1' });
+
+      render(<BuilderView />);
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(useUIStore.getState().toolMode).toBe('select');
+      });
+      expect(useUIStore.getState().selectedId).toBe('node-1');
+    });
+
     it('handles Ctrl+Alt+S to toggle sidebar', async () => {
       const user = userEvent.setup();
       const toggleSidebarSpy = vi.spyOn(useUIStore.getState(), 'toggleSidebar');

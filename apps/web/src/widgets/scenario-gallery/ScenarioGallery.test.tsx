@@ -9,12 +9,15 @@ import {
   listScenarios,
   registerScenario,
 } from '../../features/learning/scenarios/registry';
-import { startLearningScenario } from '../../features/learning/scenario-engine';
+import { abandonLearning, startLearningScenario } from '../../features/learning/scenario-engine';
 import type { Scenario } from '../../shared/types/learning';
 
-vi.mock('../../features/learning/scenario-engine', () => ({
-  startLearningScenario: vi.fn(),
-}));
+// Spy, do not replace: the gallery and the engine both drive the drawer, and
+// replacing the engine once hid that the gallery closed the lesson it had opened.
+vi.mock('../../features/learning/scenario-engine', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../features/learning/scenario-engine')>();
+  return { ...actual, startLearningScenario: vi.fn(actual.startLearningScenario) };
+});
 
 const beginnerOnlyScenario: Scenario = {
   id: 'scenario-beginner-only',
@@ -54,6 +57,7 @@ describe('ScenarioGallery', () => {
   });
 
   afterEach(() => {
+    abandonLearning();
     useUIStore.setState({
       drawer: { isOpen: false, activePanel: null },
       editorMode: 'build',
@@ -135,7 +139,7 @@ describe('ScenarioGallery', () => {
     expect(cardScope.getByText('gateway')).toBeInTheDocument();
   });
 
-  it('Start button calls startLearningScenario and closes drawer', async () => {
+  it('Start button starts the lesson and leaves its panel open', async () => {
     const user = userEvent.setup();
     render(<ScenarioGallery />);
 
@@ -149,7 +153,7 @@ describe('ScenarioGallery', () => {
     await user.click(within(card).getByRole('button', { name: 'Start' }));
 
     expect(startLearningScenario).toHaveBeenCalledWith('scenario-three-tier');
-    expect(useUIStore.getState().drawer.isOpen).toBe(false);
+    expect(useUIStore.getState().drawer).toEqual({ isOpen: true, activePanel: 'learning' });
   });
 
   it('shows empty message when filter has no matching scenarios', async () => {

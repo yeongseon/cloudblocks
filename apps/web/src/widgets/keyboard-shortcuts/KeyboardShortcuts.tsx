@@ -16,7 +16,7 @@ const SHORTCUT_GROUPS = [
       { keys: 'Ctrl+Shift+Z', description: 'Redo' },
       { keys: 'Ctrl+Y', description: 'Redo (alternative)' },
       { keys: 'Del / Backspace', description: 'Delete selected element' },
-      { keys: 'Escape', description: 'Deselect / Cancel placement' },
+      { keys: 'Escape', description: 'Deselect / Cancel placement / Stop connecting' },
       { keys: '?', description: 'Show keyboard shortcuts' },
     ],
   },

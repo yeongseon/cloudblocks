@@ -1,197 +1,367 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 /**
- * E2E: Guided Scenario Validation (#1483)
+ * E2E: guided lessons, completed the way a learner would.
  *
- * Validates that all 6 built-in guided scenarios are accessible,
- * display correct content, and can be started from the scenario gallery.
- *
- * Full interactive step completion (drag-and-drop, connections) requires
- * Playwright-level pointer automation that depends on canvas coordinates.
- * These tests validate the load → start → first-step-visible flow.
+ * Every action goes through visible UI (palette, toolbar, canvas), so a lesson
+ * that hides its own panel, asks for a block the palette does not offer, or needs
+ * a connection nobody can draw fails here. Runs in CI as "Web E2E".
  */
 
-const SCENARIOS = [
+type Step = (lesson: Lesson) => Promise<void>;
+
+class Lesson {
+  constructor(private readonly page: Page) {}
+
+  get panel(): Locator {
+    return this.page.locator('.learning-panel-container');
+  }
+
+  private paletteItem(type: string): Locator {
+    return this.page.locator(`[data-resource-type="${type}"]`);
+  }
+
+  private block(name: RegExp, nth = 0): Locator {
+    return this.page.getByRole('button', { name }).nth(nth);
+  }
+
+  async add(type: string): Promise<void> {
+    await this.paletteItem(type).click();
+  }
+
+  /** Drag a palette item onto the nth Subnet, as the lesson hints suggest. */
+  async dragToSubnet(type: string, subnet: number): Promise<void> {
+    const nodes = this.page.getByRole('button', { name: /^Node: / });
+    const before = await nodes.count();
+    const target = this.page.getByRole('button', { name: 'Container: Subnet' }).nth(subnet - 1);
+    const item = this.paletteItem(type);
+    await item.scrollIntoViewIfNeeded();
+
+    const from = await item.boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error(`Cannot drag ${type}`);
+
+    await this.page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await this.page.mouse.down();
+    await this.page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await this.page.mouse.up();
+    await expect(nodes).toHaveCount(before + 1);
+  }
+
+  async addInternet(): Promise<void> {
+    await this.page.getByTitle('Add Internet').click();
+  }
+
+  /**
+   * Blocks in a row overlap in the isometric view, so aim at the upper left of
+   * the block, the part a neighbor never covers.
+   */
+  private async clickBlock(block: Locator): Promise<void> {
+    const box = await block.boundingBox();
+    if (!box) throw new Error('Block is not on the canvas');
+    await block.click({ position: { x: box.width * 0.3, y: box.height * 0.35 } });
+  }
+
+  async connect(...links: Array<[source: Locator, target: Locator]>): Promise<void> {
+    const connections = this.page.getByRole('button', { name: /^Connection from / });
+    const toggle = this.page.getByRole('button', { name: 'Connect', exact: true });
+
+    await toggle.click();
+    for (const [source, target] of links) {
+      const before = await connections.count();
+      await this.clickBlock(source);
+      await this.clickBlock(target);
+      await expect(connections).toHaveCount(before + 1);
+    }
+    await this.page.keyboard.press('Escape');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  }
+
+  internet = () => this.block(/^Node: Internet/);
+  gateway = () => this.block(/^Node: Application Gateway/);
+  apim = () => this.block(/^Node: API Management/);
+  vm = () => this.block(/^Node: Virtual Machine/);
+  appService = () => this.block(/^Node: App Service/);
+  fn = (nth = 1) => this.block(/^Node: Functions/, nth - 1);
+  sql = () => this.block(/^Node: SQL Database/);
+  cosmos = () => this.block(/^Node: Cosmos DB/);
+  storage = () => this.block(/^Node: Storage/);
+  queue = () => this.block(/^Node: Service Bus/);
+  events = () => this.block(/^Node: Event Grid/);
+}
+
+const nothingToDo: Step = async () => {};
+
+const LESSONS: Array<{ name: string; difficulty: string; steps: Array<[string, Step]> }> = [
   {
     name: 'Build a Three-Tier Web Application',
     difficulty: 'beginner',
-    firstStep: 'Create the Network',
-    stepCount: 5,
+    steps: [
+      ['Create Your Network', (l) => l.add('network')],
+      [
+        'Add Subnets',
+        async (l) => {
+          await l.add('subnet');
+          await l.add('subnet');
+          await l.add('subnet');
+        },
+      ],
+      [
+        'Place Your Resources',
+        async (l) => {
+          await l.dragToSubnet('app-gateway', 1);
+          await l.dragToSubnet('vm', 2);
+          await l.dragToSubnet('sql', 3);
+        },
+      ],
+      [
+        'Connect the Data Flow',
+        async (l) => {
+          await l.addInternet();
+          await l.connect([l.internet(), l.gateway()], [l.gateway(), l.vm()], [l.vm(), l.sql()]);
+        },
+      ],
+      ['Validate Your Architecture', nothingToDo],
+    ],
   },
   {
     name: 'Serverless HTTP API',
     difficulty: 'intermediate',
-    firstStep: 'Set Up Network Zones',
-    stepCount: 4,
+    steps: [
+      [
+        'Set Up Network Zones',
+        async (l) => {
+          await l.add('network');
+          await l.add('subnet');
+          await l.add('subnet');
+          await l.add('subnet');
+        },
+      ],
+      [
+        'Deploy Serverless Components',
+        async (l) => {
+          await l.dragToSubnet('api-management', 1);
+          await l.dragToSubnet('function', 2);
+          await l.dragToSubnet('cosmos-db', 3);
+        },
+      ],
+      [
+        'Wire the API Flow',
+        async (l) => {
+          await l.addInternet();
+          await l.connect([l.internet(), l.apim()], [l.apim(), l.fn()], [l.fn(), l.cosmos()]);
+        },
+      ],
+      ['Validate Your Architecture', nothingToDo],
+    ],
   },
   {
     name: 'Event-Driven Data Pipeline',
     difficulty: 'advanced',
-    firstStep: 'Add Event Sources',
-    stepCount: 5,
+    steps: [
+      [
+        'Add Event Sources',
+        async (l) => {
+          await l.add('network');
+          await l.add('event-grid');
+          await l.add('queue');
+        },
+      ],
+      [
+        'Add Processing Functions',
+        async (l) => {
+          await l.add('subnet');
+          await l.add('function');
+          await l.add('function');
+        },
+      ],
+      [
+        'Add Storage',
+        async (l) => {
+          await l.add('subnet');
+          await l.dragToSubnet('storage', 2);
+        },
+      ],
+      [
+        'Connect the Pipeline',
+        (l) => l.connect([l.events(), l.fn(1)], [l.queue(), l.fn(2)], [l.fn(2), l.storage()]),
+      ],
+      ['Validate Your Architecture', nothingToDo],
+    ],
   },
   {
     name: 'Simple Compute Setup',
     difficulty: 'beginner',
-    firstStep: 'Create the Network',
-    stepCount: 4,
+    steps: [
+      ['Create Your Network', (l) => l.add('network')],
+      [
+        'Add Subnets',
+        async (l) => {
+          await l.add('subnet');
+          await l.add('subnet');
+        },
+      ],
+      [
+        // Clicks only: the palette has to find a free Subnet for each resource.
+        'Place Gateway and Compute',
+        async (l) => {
+          await l.add('app-gateway');
+          await l.add('app-service');
+        },
+      ],
+      [
+        'Connect the Traffic Flow',
+        async (l) => {
+          await l.addInternet();
+          await l.connect([l.internet(), l.gateway()], [l.gateway(), l.appService()]);
+        },
+      ],
+    ],
   },
   {
     name: 'Data Storage Backend',
     difficulty: 'intermediate',
-    firstStep: 'Create the Network',
-    stepCount: 5,
+    steps: [
+      ['Create the Network', (l) => l.add('network')],
+      [
+        'Add Gateway, Application and Data Subnets',
+        async (l) => {
+          await l.add('subnet');
+          await l.add('subnet');
+          await l.add('subnet');
+        },
+      ],
+      [
+        'Deploy the Application Tier',
+        async (l) => {
+          await l.dragToSubnet('app-gateway', 1);
+          await l.dragToSubnet('vm', 2);
+        },
+      ],
+      [
+        'Add Data Services',
+        async (l) => {
+          await l.dragToSubnet('sql', 3);
+          await l.dragToSubnet('storage', 3);
+        },
+      ],
+      [
+        'Wire the Data Flow',
+        async (l) => {
+          await l.addInternet();
+          await l.connect(
+            [l.internet(), l.gateway()],
+            [l.gateway(), l.vm()],
+            [l.vm(), l.sql()],
+            [l.vm(), l.storage()],
+          );
+        },
+      ],
+    ],
   },
   {
     name: 'Full-Stack Web App with Event Processing',
     difficulty: 'advanced',
-    firstStep: 'Build the Network Foundation',
-    stepCount: 5,
+    steps: [
+      [
+        'Build the Network Foundation',
+        async (l) => {
+          await l.add('network');
+          await l.add('subnet');
+          await l.add('subnet');
+          await l.add('subnet');
+        },
+      ],
+      [
+        'Deploy the Web Tier',
+        async (l) => {
+          await l.dragToSubnet('app-gateway', 1);
+          await l.dragToSubnet('vm', 2);
+          await l.addInternet();
+          await l.connect([l.internet(), l.gateway()], [l.gateway(), l.vm()]);
+        },
+      ],
+      [
+        'Add Data Services',
+        async (l) => {
+          await l.dragToSubnet('sql', 3);
+          await l.dragToSubnet('storage', 3);
+          await l.connect([l.vm(), l.sql()], [l.vm(), l.storage()]);
+        },
+      ],
+      [
+        'Build the Serverless Layer',
+        async (l) => {
+          await l.dragToSubnet('function', 2);
+          await l.dragToSubnet('function', 2);
+          await l.dragToSubnet('function', 2);
+          await l.add('queue');
+          await l.add('event-grid');
+          await l.connect([l.queue(), l.fn(2)], [l.events(), l.fn(3)]);
+        },
+      ],
+      ['Validate Your Architecture', nothingToDo],
+    ],
   },
-] as const;
+];
 
-async function goToBuilder(page: Page) {
+async function openScenarioGallery(page: Page): Promise<void> {
+  // Fonts come from a third-party host; the lessons must not depend on it.
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await page.goto('/');
-  // Click "Get Started" on landing page to enter the builder
-  const startBtn = page.getByRole('button', { name: 'Get Started' });
-  if (await startBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-    await startBtn.click();
-  }
-  // Wait for the builder canvas to appear
-  await expect(page.locator('.builder-canvas')).toBeVisible({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Get Started' }).first().click();
+  await expect(page.locator('.builder-canvas')).toBeVisible();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: 'Browse guided scenarios' }).click();
+  await expect(page.locator('.scenario-gallery')).toBeVisible();
 }
 
-async function dismissOnboarding(page: Page) {
-  // If onboarding tour appears, skip it
-  const skipBtn = page.getByText('Skip');
-  if (await skipBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-    await skipBtn.click();
-  }
+async function startLesson(page: Page, name: string): Promise<Lesson> {
+  await openScenarioGallery(page);
+  await page
+    .locator('.scenario-gallery-card', { hasText: name })
+    .getByRole('button', { name: 'Start' })
+    .click();
+
+  const lesson = new Lesson(page);
+  await expect(lesson.panel).toBeVisible();
+  return lesson;
 }
 
-async function openScenarioGallery(page: Page) {
-  // Click the Learn button in the menu bar
-  const learnBtn = page.locator('.core-btn-learn');
-  await expect(learnBtn).toBeVisible({ timeout: 5000 });
-  await learnBtn.click();
-
-  // Wait for the scenario gallery to appear
-  await expect(page.locator('.scenario-gallery')).toBeVisible({ timeout: 5000 });
-}
-
-test.describe('Guided Scenarios', () => {
-  test.beforeEach(async ({ page }) => {
-    // Clear localStorage to ensure clean state
-    await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
-  });
-
-  test('scenario gallery is accessible from Learn button', async ({ page }) => {
-    await goToBuilder(page);
-    await dismissOnboarding(page);
+test.describe('Guided lessons', () => {
+  test('gallery lists every lesson with its difficulty', async ({ page }) => {
     await openScenarioGallery(page);
 
-    // Verify all 3 scenarios are listed
-    for (const scenario of SCENARIOS) {
+    await expect(page.locator('.scenario-gallery-card')).toHaveCount(LESSONS.length);
+    for (const { name, difficulty } of LESSONS) {
       await expect(
-        page.locator('.scenario-gallery-card-name', { hasText: scenario.name }),
-      ).toBeVisible();
-    }
-
-    await page.screenshot({ path: 'test-results/e2e/scenario-gallery.png' });
-  });
-
-  test('scenario gallery shows difficulty badges', async ({ page }) => {
-    await goToBuilder(page);
-    await dismissOnboarding(page);
-    await openScenarioGallery(page);
-
-    for (const scenario of SCENARIOS) {
-      const card = page.locator('.scenario-gallery-card', { hasText: scenario.name });
-      await expect(card.locator('.scenario-gallery-badge')).toContainText(scenario.difficulty, {
-        ignoreCase: true,
-      });
+        page
+          .locator('.scenario-gallery-card', { hasText: name })
+          .locator('.scenario-gallery-badge'),
+      ).toHaveText(difficulty);
     }
   });
 
-  test('scenario gallery filter buttons work', async ({ page }) => {
-    await goToBuilder(page);
-    await dismissOnboarding(page);
-    await openScenarioGallery(page);
+  for (const { name, steps } of LESSONS) {
+    test(`"${name}" can be completed`, async ({ page }, testInfo) => {
+      const lesson = await startLesson(page, name);
 
-    // Click "beginner" filter
-    const beginnerFilter = page.locator('.scenario-gallery-filter-btn', { hasText: /beginner/i });
-    if (await beginnerFilter.isVisible().catch(() => false)) {
-      await beginnerFilter.click();
-      // The beginner scenario should remain visible
-      await expect(
-        page.locator('.scenario-gallery-card-name', {
-          hasText: 'Build a Three-Tier Web Application',
-        }),
-      ).toBeVisible();
-    }
-  });
+      for (const [title, perform] of steps) {
+        await expect(lesson.panel.locator('.learning-panel-card-title')).toHaveText(title);
+        await perform(lesson);
+        await expect(lesson.panel.locator('.validation-icon.fail')).toHaveCount(0);
+        await page.screenshot({ path: testInfo.outputPath(`${title}.png`) });
+        await lesson.panel.getByRole('button', { name: 'Next Step' }).click();
+      }
 
-  for (const scenario of SCENARIOS) {
-    test(`scenario "${scenario.name}" can be started`, async ({ page }) => {
-      await goToBuilder(page);
-      await dismissOnboarding(page);
-      await openScenarioGallery(page);
-
-      // Find the scenario card and click Start
-      const card = page.locator('.scenario-gallery-card', { hasText: scenario.name });
-      await expect(card).toBeVisible();
-      await card.locator('.scenario-gallery-use-btn').click();
-
-      // The learning panel should open showing the first step
-      await expect(page.locator('.learning-panel')).toBeVisible({ timeout: 5000 });
-      await expect(page.locator('.learning-panel')).toContainText(scenario.firstStep);
-
-      await page.screenshot({
-        path: `test-results/e2e/scenario-${scenario.difficulty}-started.png`,
-      });
+      await expect(lesson.panel).toContainText('Congratulations!');
     });
   }
 
-  test('scenario first step renders correctly (Three-Tier)', async ({ page }) => {
-    await goToBuilder(page);
-    await dismissOnboarding(page);
-    await openScenarioGallery(page);
-
-    // Start the Three-Tier scenario
-    const card = page.locator('.scenario-gallery-card', {
-      hasText: 'Build a Three-Tier Web Application',
-    });
-    await card.locator('.scenario-gallery-use-btn').click();
-    await expect(page.locator('.learning-panel')).toBeVisible({ timeout: 5000 });
-
-    // Verify the first step is visible
-    await expect(page.locator('.learning-panel')).toContainText('Create the Network');
-
-    await page.screenshot({
-      path: 'test-results/e2e/scenario-three-tier-step1.png',
-    });
-  });
-
-  test('Terraform export is available from menu during active scenario', async ({ page }) => {
-    await goToBuilder(page);
-    await dismissOnboarding(page);
-    await openScenarioGallery(page);
-
-    // Start any scenario
-    const card = page.locator('.scenario-gallery-card', {
-      hasText: 'Build a Three-Tier Web Application',
-    });
-    await card.locator('.scenario-gallery-use-btn').click();
-    await expect(page.locator('.learning-panel')).toBeVisible({ timeout: 5000 });
-
-    // The Generate Code option should still be available in the overflow menu
-    const overflowBtn = page.getByRole('button', { name: 'Advanced' });
-    if (await overflowBtn.isVisible().catch(() => false)) {
-      await overflowBtn.click();
-      await expect(
-        page.locator('.overflow-dropdown .menu-item', { hasText: 'Generate Code' }),
-      ).toBeVisible();
-    }
+  test('selecting a block keeps the lesson on screen', async ({ page }) => {
+    const lesson = await startLesson(page, 'Simple Compute Setup');
+    await lesson.add('network');
+    await page.getByRole('button', { name: 'Container: VNet' }).click();
+    await expect(lesson.panel).toBeVisible();
   });
 });

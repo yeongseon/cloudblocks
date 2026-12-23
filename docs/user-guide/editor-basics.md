@@ -26,7 +26,7 @@ The builder uses a 4-panel layout:
 | **Place a block**  | Click a resource in the Sidebar Palette, or drag it onto the canvas        |
 | **Select a block** | Click on it in the canvas                                                  |
 | **Move a block**   | Drag it to a new position                                                  |
-| **Connect blocks** | Click an output port on the source, then click an input port on the target |
+| **Connect blocks** | Click **Connect** in the toolbar, click the source block, then the target. Press Esc when done |
 | **Zoom**           | Scroll with mouse wheel or trackpad                                        |
 | **Undo**           | Ctrl+Z (Windows/Linux) or Cmd+Z (macOS)                                    |
 | **Redo**           | Ctrl+Shift+Z or Cmd+Shift+Z                                                |
@@ -41,10 +41,10 @@ The palette organizes cloud resources into 8 categories:
 | Category       | What It Contains                                                                |
 | :------------- | :------------------------------------------------------------------------------ |
 | **Network**    | VNet, Subnet, NAT Gateway, Public IP, Route Table, Private Endpoint             |
-| **Delivery**   | DNS Zone, CDN Profile, Front Door, Application Gateway, Load Balancer, Firewall |
+| **Delivery**   | DNS Zone, CDN Profile, Front Door, Application Gateway, API Management, Load Balancer, Firewall |
 | **Compute**    | Functions, App Service, Container Instances, VM, AKS                            |
 | **Data**       | Blob Storage, SQL Database, Cosmos DB                                           |
-| **Messaging**  | Queue (Service Bus), Event Hub                                                  |
+| **Messaging**  | Queue (Service Bus), Event Grid, Event Hub                                                  |
 | **Security**   | Key Vault, Bastion, NSG, Secret Store                                           |
 | **Identity**   | Entra ID, Service Principal                                                     |
 | **Operations** | Monitoring                                                                      |
